@@ -22,6 +22,8 @@ export interface RenderTMSVGOptions {
   connectFromId?: string | null;
   activeEdgeIdx?: number;
   zoom?: number;
+  panX?: number;
+  panY?: number;
 }
 
 export function renderMachineSVG(
@@ -526,8 +528,10 @@ export function renderMachineSVG(
   const baseW = Math.ceil(maxX - minX + pad * 2);
   const baseH = Math.ceil(maxY - minY + pad * 2);
   const zoom = interactive && opts.zoom && opts.zoom > 0 ? Math.max(0.45, Math.min(2.5, opts.zoom)) : 1;
-  const cx = baseX + baseW / 2;
-  const cy = baseY + baseH / 2;
+  const baseCx = baseX + baseW / 2;
+  const baseCy = baseY + baseH / 2;
+  const cx = baseCx + (interactive ? opts.panX || 0 : 0);
+  const cy = baseCy + (interactive ? opts.panY || 0 : 0);
   const vbW = Math.round(baseW / zoom);
   const vbH = Math.round(baseH / zoom);
   const vbX = Math.round(cx - vbW / 2);
@@ -621,16 +625,20 @@ export function renderMachineSVG(
       </g>`;
   });
 
-  const bgX = Math.min(baseX, vbX) - 200;
-  const bgY = Math.min(baseY, vbY) - 200;
-  const bgW = Math.max(baseW, vbW) + 400;
-  const bgH = Math.max(baseH, vbH) + 400;
+  const bgX = Math.min(baseX, vbX) - 3000;
+  const bgY = Math.min(baseY, vbY) - 3000;
+  const bgW = Math.max(baseW, vbW) + 6000;
+  const bgH = Math.max(baseH, vbH) + 6000;
   const bgRect = interactive
-    ? `<rect x="${bgX}" y="${bgY}" width="${bgW}" height="${bgH}" fill="url(#pg-grid)" data-pg-bg="true" />`
+    ? `<rect x="${bgX}" y="${bgY}" width="${bgW}" height="${bgH}" fill="url(#pg-grid)" data-pg-bg="true" style="cursor: grab;" />`
+    : '';
+
+  const baseAttrs = interactive
+    ? `id="pg-svg" data-base-cx="${baseCx}" data-base-cy="${baseCy}" data-base-w="${baseW}" data-base-h="${baseH}"`
     : '';
 
   return `
-    <svg ${interactive ? 'id="pg-svg"' : ''} viewBox="${vbX} ${vbY} ${vbW} ${vbH}" width="100%" ${interactive ? 'height="100%"' : ''} style="${interactive ? 'height: 100%; min-height: 480px;' : 'max-height: 520px; min-height: 220px;'} touch-action: none;" class="tm-svg block select-none">
+    <svg ${baseAttrs} viewBox="${vbX} ${vbY} ${vbW} ${vbH}" width="100%" ${interactive ? 'height="100%"' : ''} style="${interactive ? 'height: 100%; min-height: 480px;' : 'max-height: 520px; min-height: 220px;'} touch-action: none;" class="tm-svg block select-none">
       ${defs}
       ${bgRect}
       <g class="tm-edges">${edgePathsSvg}</g>

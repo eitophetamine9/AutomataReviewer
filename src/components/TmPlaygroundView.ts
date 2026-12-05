@@ -54,6 +54,24 @@ let pgSuitePauseTimer: number | undefined;
 let pgFnNameDraft = '';
 let pgFnBodyDraft = '';
 let pgZoom = 1;
+let pgPanX = 0;
+let pgPanY = 0;
+
+function applyPgViewBox(): boolean {
+  const svgEl = document.getElementById('pg-svg') as SVGSVGElement | null;
+  if (!svgEl) return false;
+  const baseCx = parseFloat(svgEl.dataset.baseCx || '');
+  const baseCy = parseFloat(svgEl.dataset.baseCy || '');
+  const baseW = parseFloat(svgEl.dataset.baseW || '');
+  const baseH = parseFloat(svgEl.dataset.baseH || '');
+  if (!Number.isFinite(baseCx) || !Number.isFinite(baseW)) return false;
+  const vbW = Math.round(baseW / pgZoom);
+  const vbH = Math.round(baseH / pgZoom);
+  const vbX = Math.round(baseCx + pgPanX - vbW / 2);
+  const vbY = Math.round(baseCy + pgPanY - vbH / 2);
+  svgEl.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
+  return true;
+}
 
 function stopPgPlayback(): void {
   if (pgTimer !== undefined) {
@@ -151,7 +169,9 @@ function updatePgSimUI(container: HTMLElement): void {
       selectedEdgeIdx: pgSelectedEdgeIdx,
       connectFromId: pgConnectFromId,
       activeEdgeIdx: step ? step.edgeIdx : -1,
-      zoom: pgZoom
+      zoom: pgZoom,
+      panX: pgPanX,
+      panY: pgPanY
     });
     bindCanvasEvents(container);
   }
@@ -250,7 +270,7 @@ function render(container: HTMLElement): void {
                 </div>
 
                 <div class="hidden md:block mt-auto pt-2 border-t border-border/60 text-[10px] text-subtle leading-relaxed px-1">
-                  ${pgMode === 'move' ? 'Drag nodes or click to edit. Ctrl+Scroll zooms.' : 'Click source, then target node.'}
+                  ${pgMode === 'move' ? 'Drag background to pan · Drag nodes to move · Ctrl+Scroll zooms.' : 'Click source, then target node · Drag background to pan.'}
                 </div>
               </div>
 
@@ -288,7 +308,9 @@ function render(container: HTMLElement): void {
                           selectedEdgeIdx: pgSelectedEdgeIdx,
                           connectFromId: pgConnectFromId,
                           activeEdgeIdx: step ? step.edgeIdx : -1,
-                          zoom: pgZoom
+                          zoom: pgZoom,
+                          panX: pgPanX,
+                          panY: pgPanY
                         })
                   }
                 </div>
@@ -521,14 +543,57 @@ function bindCanvasEvents(container: HTMLElement): void {
   const svgEl = document.getElementById('pg-svg') as SVGSVGElement | null;
   if (!svgEl) return;
 
-  svgEl.querySelectorAll<SVGGElement>('[data-pg-bg]').forEach(bg => {
-    bg.addEventListener('click', () => {
-      if (pgSelectedNodeId || pgSelectedEdgeIdx !== null || pgConnectFromId) {
+  const startPan = (e: PointerEvent, bgEl?: SVGGElement) => {
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origPanX = pgPanX;
+    const origPanY = pgPanY;
+    let moved = false;
+    if (bgEl) bgEl.style.cursor = 'grabbing';
+
+    const onPanMove = (ev: PointerEvent) => {
+      const dxPx = ev.clientX - startClientX;
+      const dyPx = ev.clientY - startClientY;
+      if (!moved && Math.hypot(dxPx, dyPx) < 4) return;
+      moved = true;
+      const rect = svgEl.getBoundingClientRect();
+      const vb = svgEl.viewBox.baseVal;
+      const scaleX = vb.width / Math.max(1, rect.width);
+      const scaleY = vb.height / Math.max(1, rect.height);
+      pgPanX = Math.round(origPanX - dxPx * scaleX);
+      pgPanY = Math.round(origPanY - dyPx * scaleY);
+      applyPgViewBox();
+    };
+
+    const onPanUp = () => {
+      window.removeEventListener('pointermove', onPanMove);
+      window.removeEventListener('pointerup', onPanUp);
+      if (bgEl) bgEl.style.cursor = 'grab';
+      if (!moved && (pgSelectedNodeId || pgSelectedEdgeIdx !== null || pgConnectFromId)) {
         pgSelectedNodeId = null;
         pgSelectedEdgeIdx = null;
         pgConnectFromId = null;
         render(container);
       }
+    };
+
+    window.addEventListener('pointermove', onPanMove);
+    window.addEventListener('pointerup', onPanUp);
+  };
+
+  svgEl.addEventListener('pointerdown', e => {
+    if (e.button === 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      startPan(e);
+    }
+  });
+
+  svgEl.querySelectorAll<SVGGElement>('[data-pg-bg]').forEach(bg => {
+    bg.addEventListener('pointerdown', e => {
+      if (e.button !== 0 && e.button !== 1) return;
+      e.stopPropagation();
+      startPan(e, bg);
     });
   });
 
@@ -626,7 +691,9 @@ function bindCanvasEvents(container: HTMLElement): void {
             selectedNodeId: pgSelectedNodeId,
             selectedEdgeIdx: pgSelectedEdgeIdx,
             connectFromId: pgConnectFromId,
-            zoom: pgZoom
+            zoom: pgZoom,
+            panX: pgPanX,
+            panY: pgPanY
           });
         }
       };
@@ -757,17 +824,27 @@ function bindEvents(container: HTMLElement): void {
     pgZoom = Math.round(Math.max(0.5, Math.min(2.25, next)) * 100) / 100;
     const resetBtn = document.getElementById('pg-zoom-reset');
     if (resetBtn) resetBtn.textContent = `${Math.round(pgZoom * 100)}%`;
-    updatePgSimUI(container);
+    if (!applyPgViewBox()) updatePgSimUI(container);
   };
   document.getElementById('pg-zoom-in')?.addEventListener('click', () => setZoom(pgZoom + 0.15));
   document.getElementById('pg-zoom-out')?.addEventListener('click', () => setZoom(pgZoom - 0.15));
-  document.getElementById('pg-zoom-reset')?.addEventListener('click', () => setZoom(1));
+  document.getElementById('pg-zoom-reset')?.addEventListener('click', () => {
+    pgPanX = 0;
+    pgPanY = 0;
+    setZoom(1);
+  });
   canvasWrap?.addEventListener(
     'wheel',
     e => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      setZoom(pgZoom + (e.deltaY < 0 ? 0.12 : -0.12));
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom(pgZoom + (e.deltaY < 0 ? 0.12 : -0.12));
+      } else if (pgZoom > 1 || e.shiftKey || Math.abs(e.deltaX) > 0) {
+        e.preventDefault();
+        pgPanX = Math.round(pgPanX + (e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX) / pgZoom);
+        pgPanY = Math.round(pgPanY + (e.shiftKey ? 0 : e.deltaY) / pgZoom);
+        applyPgViewBox();
+      }
     },
     { passive: false }
   );
