@@ -8,7 +8,7 @@ export interface TMCategoryMeta {
 export const TM_CATEGORIES: TMCategoryMeta[] = [
   { id: 'patterns', label: 'Patterns & Rules' },
   { id: 'regular', label: 'Regular (8)' },
-  { id: 'cfg', label: 'CFG (6)' },
+  { id: 'cfg', label: 'CFG (10)' },
   { id: 'nonregular', label: 'Non-Regular & 3-Block (12)' },
   { id: 'arithmetic', label: 'Arithmetic & Mod (6)' },
   { id: 'boolean', label: 'Boolean (7)' },
