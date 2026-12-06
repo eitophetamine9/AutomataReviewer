@@ -4,6 +4,7 @@ import { mountLandingView } from './components/LandingView';
 import { mountPlaygroundHubView } from './components/PlaygroundHubView';
 import { mountPracticeArenaView } from './components/PracticeArenaView';
 import { mountReviewersHubView } from './components/ReviewersHubView';
+import { TM_MACHINES } from './data/tmMachines';
 import { TOPICS_META } from './data/topics';
 import type { TopicId, TopTabId } from './types/common';
 import { escapeHtml } from './utils/dom';
@@ -101,7 +102,7 @@ function renderShell(): void {
         <div class="flex items-center gap-2">
           <button id="open-audit-btn" class="hidden sm:inline-flex btn-press items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-mint/10 hover:bg-mint/20 border border-mint/40 text-mint mono text-xs font-semibold">
             <span>&#10003;</span>
-            <span>Audit 46 TMs</span>
+            <span>Audit ${TM_MACHINES.length} TMs</span>
           </button>
 
           <button id="open-drawer-btn" aria-label="Open Navigation Menu" class="lg:hidden btn-press inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-surface border border-border hover:border-ink/40 text-xs font-semibold text-ink">
@@ -166,7 +167,7 @@ function renderShell(): void {
 
         <div class="pt-4 border-t border-border space-y-2">
           <button id="drawer-audit-btn" class="btn-press w-full py-2.5 rounded-xl bg-mint/15 border border-mint/40 text-mint mono text-xs font-semibold">
-            &#10003; Audit All 46 Turing Machines
+            &#10003; Audit All ${TM_MACHINES.length} Turing Machines
           </button>
         </div>
       </aside>
@@ -177,8 +178,8 @@ function renderShell(): void {
       <div class="bg-bg border border-border rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         <div class="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
           <div>
-            <h3 class="text-base font-bold text-ink font-mono">46-Machine Automated Exam Verifier</h3>
-            <p class="text-xs text-muted">Runs every preset test case across all 46 Turing Machines and checks Expected Output + Leftmost Output Rule.</p>
+            <h3 class="text-base font-bold text-ink font-mono">${TM_MACHINES.length}-Machine Automated Exam Verifier</h3>
+            <p class="text-xs text-muted">Runs every preset test case across all ${TM_MACHINES.length} Turing Machines and checks Expected Output + Leftmost Output Rule.</p>
           </div>
           <button id="close-audit-btn" class="btn-press px-3 py-1.5 rounded-full bg-surface2 border border-border text-ink text-xs font-mono">Close</button>
         </div>

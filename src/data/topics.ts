@@ -64,8 +64,8 @@ export const TOPICS_META: TopicMeta[] = [
     short: 'Turing Machines',
     eyebrow: 'Macro Notation',
     title: 'Turing Machines',
-    desc: '46 verified CS313 machines across Regular, CFG, 3-Block Non-Regular, Arithmetic, Boolean, and Relational.',
-    reviewerStat: '46 Verified TMs',
+    desc: '50 verified CS313 machines across Regular, CFG, 3-Block Non-Regular, Arithmetic, Boolean, and Relational.',
+    reviewerStat: '50 Verified TMs',
     playgroundStat: 'Macro Graph + Fn',
     quizStat: '6 Labs · 5 Qs'
   },

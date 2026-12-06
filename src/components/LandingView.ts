@@ -1,4 +1,5 @@
 import { QUIZ_QUESTIONS } from '../data/practiceData';
+import { TM_MACHINES } from '../data/tmMachines';
 import { TOPICS_META } from '../data/topics';
 import type { TopicId, TopTabId } from '../types/common';
 import { escapeHtml } from '../utils/dom';
@@ -42,7 +43,7 @@ export function mountLandingView(
           <!-- Minimalist Metrics Strip -->
           <div class="grid grid-cols-3 gap-4 pt-6 border-t border-border max-w-md">
             <div>
-              <div class="text-2xl sm:text-3xl font-bold tracking-tight text-ink">46</div>
+              <div class="text-2xl sm:text-3xl font-bold tracking-tight text-ink">${TM_MACHINES.length}</div>
               <div class="text-[11px] mono text-muted mt-0.5">Turing Machines</div>
             </div>
             <div>
@@ -99,7 +100,7 @@ export function mountLandingView(
 
             <div class="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] mono text-muted">
               <span>NOTES · PLAYGROUND · QUIZ &amp; CONSTRUCTION</span>
-              <button id="hero-audit-btn" class="btn-press text-mint hover:underline font-semibold">Run 46-TM Audit →</button>
+              <button id="hero-audit-btn" class="btn-press text-mint hover:underline font-semibold">Run ${TM_MACHINES.length}-TM Audit →</button>
             </div>
           </div>
         </div>
