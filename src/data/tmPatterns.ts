@@ -15,6 +15,102 @@ export const TM_CATEGORIES: TMCategoryMeta[] = [
   { id: 'relational', label: 'Relational (7)' }
 ];
 
+export interface TMGroupMeta {
+  id: string;
+  label: string;
+  machineIds: string[];
+}
+
+export const TM_MACHINE_GROUPS: Partial<Record<TMCategoryId, TMGroupMeta[]>> = {
+  regular: [
+    {
+      id: 'reg_pattern',
+      label: 'Prefix, Suffix & Substring',
+      machineIds: ['reg_1', 'reg_2', 'reg_3', 'reg_6']
+    },
+    {
+      id: 'reg_mod',
+      label: 'Divisibility & Length',
+      machineIds: ['reg_u3', 'reg_u4', 'reg_4', 'reg_5']
+    }
+  ],
+  cfg: [
+    {
+      id: 'cfg_anbn',
+      label: 'a^n b^n & Variations',
+      machineIds: ['cfg_1', 'cfg_4', 'cfg_2', 'cfg_anbm_gt']
+    },
+    {
+      id: 'cfg_pal',
+      label: 'Palindromes',
+      machineIds: ['cfg_3', 'cfg_pal_even', 'cfg_pal_odd', 'cfg_5']
+    },
+    {
+      id: 'cfg_other',
+      label: 'Reverse & Equal Counts',
+      machineIds: ['cfg_reverse', 'cfg_6']
+    }
+  ],
+  nonregular: [
+    {
+      id: 'nr_anbncn',
+      label: 'a^n b^n c^n Family',
+      machineIds: ['nr_1', 'nr_6', 'nr_5']
+    },
+    {
+      id: 'nr_anbncm',
+      label: 'a^n b^n c^m Family',
+      machineIds: ['nr_2', 'nr_8', 'nr_7']
+    },
+    {
+      id: 'nr_anbmcn',
+      label: 'a^n b^m c^n Family',
+      machineIds: ['nr_3', 'nr_10', 'nr_9']
+    },
+    {
+      id: 'nr_ambncn',
+      label: 'a^m b^n c^n Family',
+      machineIds: ['nr_4', 'nr_12', 'nr_11']
+    }
+  ],
+  arithmetic: [
+    {
+      id: 'arith_unary',
+      label: 'Unary Arithmetic',
+      machineIds: ['arith_1', 'arith_2', 'arith_3']
+    },
+    {
+      id: 'arith_mod_bin',
+      label: 'Modulo & Binary',
+      machineIds: ['arith_4', 'arith_5', 'arith_6']
+    }
+  ],
+  boolean: [
+    {
+      id: 'bool_basic',
+      label: 'Basic Gates (NOT, AND, OR, XOR)',
+      machineIds: ['bool_not', 'bool_and', 'bool_or', 'bool_xor']
+    },
+    {
+      id: 'bool_derived',
+      label: 'Inverted Gates (NAND, NOR, XNOR)',
+      machineIds: ['bool_nand', 'bool_nor', 'bool_xnor']
+    }
+  ],
+  relational: [
+    {
+      id: 'rel_unary',
+      label: 'Unary Comparisons (<, <=, ==, !=, >, >=)',
+      machineIds: ['rel_lt', 'rel_le', 'rel_eq', 'rel_ne', 'rel_gt', 'rel_ge']
+    },
+    {
+      id: 'rel_string',
+      label: 'String Comparison',
+      machineIds: ['rel_str_eq']
+    }
+  ]
+};
+
 export interface TMPatternCard {
   name: string;
   desc: string;

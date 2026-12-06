@@ -1,9 +1,9 @@
 import { TM_MACHINES } from '../data/tmMachines';
-import { TM_CATEGORIES, TM_PATTERNS } from '../data/tmPatterns';
+import { TM_CATEGORIES, TM_MACHINE_GROUPS, TM_PATTERNS } from '../data/tmPatterns';
 import { simulateMachine } from '../engines/tmEngine';
 import { renderMachineSVG } from '../renderers/svgTuringMachine';
 import { renderTapeHTML } from '../renderers/tapeRenderer';
-import type { TMCategoryId, TMSimResult } from '../types/turing';
+import type { TMCategoryId, TMMachine, TMSimResult } from '../types/turing';
 import { escapeHtml, showToast } from '../utils/dom';
 
 let activeCat: TMCategoryId = 'nonregular';
@@ -12,6 +12,34 @@ let simInput = 'abc';
 let simResult: TMSimResult | null = null;
 let stepIdx = 0;
 let playTimer: number | undefined;
+const openGroups = new Set<string>(['nr_anbncn']);
+
+function getCategoryGroups(
+  cat: Exclude<TMCategoryId, 'patterns'>,
+  list: TMMachine[]
+): { id: string; label: string; items: TMMachine[] }[] {
+  const byId = new Map(list.map(item => [item.id || '', item]));
+  const used = new Set<string>();
+  const groups: { id: string; label: string; items: TMMachine[] }[] = [];
+
+  for (const g of TM_MACHINE_GROUPS[cat] || []) {
+    const items: TMMachine[] = [];
+    for (const id of g.machineIds) {
+      const m = byId.get(id);
+      if (m) {
+        items.push(m);
+        used.add(id);
+      }
+    }
+    if (items.length > 0) groups.push({ id: g.id, label: g.label, items });
+  }
+
+  const remaining = list.filter(m => !used.has(m.id || ''));
+  if (remaining.length > 0) {
+    groups.push({ id: `${cat}_other`, label: 'Other', items: remaining });
+  }
+  return groups;
+}
 
 function stopTimer(): void {
   if (playTimer !== undefined) {
@@ -78,6 +106,10 @@ function render(container: HTMLElement): void {
     stepIdx = 0;
   }
 
+  const groups = getCategoryGroups(activeCat, list);
+  const activeGroup = groups.find(g => g.items.some(item => item.id === m.id)) || groups[0];
+  if (activeGroup) openGroups.add(activeGroup.id);
+
   const step = simResult.steps[stepIdx];
   const fs = simResult.finalSummary;
   const isAtEnd = stepIdx >= simResult.steps.length - 1;
@@ -111,27 +143,67 @@ function render(container: HTMLElement): void {
       ${catBar}
       ${nonRegCheatSheet}
 
-      <!-- Mobile-friendly Machine Select -->
-      <div class="lg:hidden bg-surface border border-border rounded-2xl p-3">
-        <label class="block text-[11px] mono text-muted mb-1">Select Turing Machine</label>
-        <select id="tm-mobile-sel" class="w-full bg-bg border border-border rounded-xl px-3 py-2.5 text-xs mono text-ink">
-          ${list.map((item, i) => `<option value="${item.id}" ${item.id === m.id ? 'selected' : ''}>${i + 1}. ${escapeHtml(item.name || '')}</option>`).join('')}
-        </select>
+      <!-- Mobile-friendly Grouped Dropdowns -->
+      <div class="lg:hidden bg-surface border border-border rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-[11px] mono text-muted mb-1">Group</label>
+          <select id="tm-mobile-group" class="w-full bg-bg border border-border rounded-xl px-3 py-2.5 text-xs mono text-ink">
+            ${groups
+              .map(
+                g =>
+                  `<option value="${g.id}" ${activeGroup && g.id === activeGroup.id ? 'selected' : ''}>${escapeHtml(g.label)} (${g.items.length})</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] mono text-muted mb-1">Turing Machine</label>
+          <select id="tm-mobile-sel" class="w-full bg-bg border border-border rounded-xl px-3 py-2.5 text-xs mono text-ink">
+            ${(activeGroup ? activeGroup.items : list)
+              .map(
+                (item, i) =>
+                  `<option value="${item.id}" ${item.id === m.id ? 'selected' : ''}>${i + 1}. ${escapeHtml(item.name || '')}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="hidden lg:block lg:col-span-3 space-y-1.5 max-h-[680px] overflow-y-auto pr-1">
-          ${list
-            .map((item, i) => {
-              const active = item.id === m.id;
+        <div class="hidden lg:block lg:col-span-3 space-y-2 max-h-[680px] overflow-y-auto pr-1">
+          ${groups
+            .map(g => {
+              const isOpen = openGroups.has(g.id);
+              const hasActive = g.items.some(item => item.id === m.id);
               return `
-              <button data-tm-sel="${item.id}" class="btn-press w-full text-left px-3.5 py-3 rounded-xl border transition ${
-                active
-                  ? 'bg-cyanx/15 border-cyanx text-ink'
-                  : 'bg-surface border-border text-muted hover:text-ink hover:border-ink/30'
-              }">
-                <div class="font-mono text-xs font-bold">${i + 1}. ${escapeHtml(item.name || '')}</div>
-              </button>`;
+              <div class="rounded-xl border ${hasActive ? 'border-cyanx/50' : 'border-border'} bg-surface overflow-hidden">
+                <button type="button" data-tm-group="${g.id}" aria-expanded="${isOpen}" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-surface2/60">
+                  <span class="font-mono text-xs font-bold ${hasActive ? 'text-cyanx' : 'text-ink'}">${escapeHtml(g.label)}</span>
+                  <span class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-1.5 py-0.5 rounded-full bg-bg border border-border font-mono text-[10px] text-muted">${g.items.length}</span>
+                    <span class="text-xs text-muted">${isOpen ? '&#9662;' : '&#9656;'}</span>
+                  </span>
+                </button>
+                ${
+                  isOpen
+                    ? `<div class="p-1.5 pt-0 space-y-1 border-t border-border/60 bg-bg/40">
+                        ${g.items
+                          .map((item, i) => {
+                            const active = item.id === m.id;
+                            return `
+                            <button data-tm-sel="${item.id}" class="btn-press w-full text-left px-3 py-2 rounded-lg border transition ${
+                              active
+                                ? 'bg-cyanx/15 border-cyanx text-ink'
+                                : 'bg-surface border-transparent text-muted hover:text-ink hover:border-border'
+                            }">
+                              <div class="font-mono text-[11px] font-semibold leading-snug">${i + 1}. ${escapeHtml(item.name || '')}</div>
+                            </button>`;
+                          })
+                          .join('')}
+                      </div>`
+                    : ''
+                }
+              </div>`;
             })
             .join('')}
         </div>
@@ -217,6 +289,22 @@ function render(container: HTMLElement): void {
     render(container);
   };
 
+  container.querySelectorAll<HTMLButtonElement>('[data-tm-group]').forEach(b =>
+    b.addEventListener('click', () => {
+      const gid = b.dataset.tmGroup!;
+      if (openGroups.has(gid)) openGroups.delete(gid);
+      else openGroups.add(gid);
+      render(container);
+    })
+  );
+  document.getElementById('tm-mobile-group')?.addEventListener('change', e => {
+    const gid = (e.target as HTMLSelectElement).value;
+    const grp = groups.find(g => g.id === gid);
+    if (grp && grp.items[0]?.id) {
+      openGroups.add(gid);
+      selectMachine(grp.items[0].id);
+    }
+  });
   container.querySelectorAll<HTMLButtonElement>('[data-tm-sel]').forEach(b =>
     b.addEventListener('click', () => selectMachine(b.dataset.tmSel!))
   );

@@ -7,6 +7,9 @@ export interface RenderFASVGOptions {
   selectedStateId?: string | null;
   selectedEdgeIdx?: number | null;
   connectFromId?: string | null;
+  zoom?: number;
+  panX?: number;
+  panY?: number;
 }
 
 export function renderFiniteAutomatonSVG(
@@ -22,9 +25,9 @@ export function renderFiniteAutomatonSVG(
   const stateMap = new Map(states.map(s => [s.id, s]));
 
   let minX = interactive ? 0 : Infinity;
-  let maxX = interactive ? 560 : -Infinity;
+  let maxX = interactive ? 720 : -Infinity;
   let minY = interactive ? 0 : Infinity;
-  let maxY = interactive ? 240 : -Infinity;
+  let maxY = interactive ? 340 : -Infinity;
 
   states.forEach(s => {
     minX = Math.min(minX, s.x - (s.start ? 58 : 34));
@@ -166,13 +169,30 @@ export function renderFiniteAutomatonSVG(
   });
 
   const pad = 22;
-  const vbX = Math.floor(minX - pad);
-  const vbY = Math.floor(minY - pad);
-  const vbW = Math.ceil(maxX - minX + pad * 2);
-  const vbH = Math.ceil(maxY - minY + pad * 2);
+  const baseX = Math.floor(minX - pad);
+  const baseY = Math.floor(minY - pad);
+  const baseW = Math.ceil(maxX - minX + pad * 2);
+  const baseH = Math.ceil(maxY - minY + pad * 2);
+  const zoom = interactive && opts.zoom && opts.zoom > 0 ? Math.max(0.45, Math.min(2.5, opts.zoom)) : 1;
+  const baseCx = baseX + baseW / 2;
+  const baseCy = baseY + baseH / 2;
+  const cx = baseCx + (interactive ? opts.panX || 0 : 0);
+  const cy = baseCy + (interactive ? opts.panY || 0 : 0);
+  const vbW = Math.round(baseW / zoom);
+  const vbH = Math.round(baseH / zoom);
+  const vbX = Math.round(cx - vbW / 2);
+  const vbY = Math.round(cy - vbH / 2);
+
+  const bgX = Math.min(baseX, vbX) - 3000;
+  const bgY = Math.min(baseY, vbY) - 3000;
+  const bgW = Math.max(baseW, vbW) + 6000;
+  const bgH = Math.max(baseH, vbH) + 6000;
+  const baseAttrs = interactive
+    ? `id="${uniquePrefix}-svg" data-base-cx="${baseCx}" data-base-cy="${baseCy}" data-base-w="${baseW}" data-base-h="${baseH}"`
+    : '';
 
   return `
-    <svg ${interactive ? `id="${uniquePrefix}-svg"` : ''} viewBox="${vbX} ${vbY} ${vbW} ${vbH}" class="w-full h-auto min-w-[340px] ${interactive ? 'min-h-[260px] max-h-[400px]' : 'max-h-[260px]'} select-none" ${interactive ? 'style="touch-action: none;"' : ''}>
+    <svg ${baseAttrs} viewBox="${vbX} ${vbY} ${vbW} ${vbH}" width="100%" ${interactive ? 'height="100%"' : ''} class="w-full h-auto min-w-[340px] ${interactive ? '' : 'max-h-[260px]'} select-none" style="${interactive ? 'height: 100%; min-height: 380px;' : ''} touch-action: none;">
       <defs>
         ${
           interactive
@@ -189,7 +209,7 @@ export function renderFiniteAutomatonSVG(
           <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-amber)" />
         </marker>
       </defs>
-      ${interactive ? `<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="url(#fa-grid-${uniquePrefix})" data-fa-bg="true" />` : ''}
+      ${interactive ? `<rect x="${bgX}" y="${bgY}" width="${bgW}" height="${bgH}" fill="url(#fa-grid-${uniquePrefix})" data-fa-bg="true" style="cursor: grab;" />` : ''}
       ${edgesSvg}
       ${nodesSvg}
       ${labelsSvg}

@@ -8,13 +8,18 @@ import {
   TM_LAB_PROBLEMS
 } from '../data/practiceData';
 import { renderTopicBarHtml, TOPICS_META } from '../data/topics';
-import { parseFATransitions, testUserFA } from '../engines/faSimulator';
+import {
+  buildFaExampleFromText,
+  createFaEditorState,
+  mountFaGraphEditor,
+  type FaEditorState
+} from './FaPlaygroundView';
+import { getTmLabMachine, mountTmLabBuilder, setTmLabDsl } from './TmPlaygroundView';
+import { testUserFA } from '../engines/faSimulator';
 import { gradeGrammar } from '../engines/grammarEngine';
 import { parsePdaTransitions, simulatePdaBfs } from '../engines/pdaSimulator';
 import { CompiledRegex } from '../engines/regexEngine';
-import { parsePlaygroundDSL } from '../engines/tmDsl';
 import { simulateMachine } from '../engines/tmEngine';
-import { renderMachineSVG } from '../renderers/svgTuringMachine';
 import type { DifficultyFilter, TopicId } from '../types/common';
 import { appendLine, escapeHtml, insertAtCursor } from '../utils/dom';
 import { diffBadgeClass, normEpsilon } from '../utils/notation';
@@ -32,6 +37,17 @@ let pdaProbKey = Object.keys(PDA_LAB_PROBLEMS)[0];
 let tmProbKey = Object.keys(TM_LAB_PROBLEMS)[0];
 let traceSelKey = 'aabb';
 let convProbKey = Object.keys(CONVERSION_PROBLEMS)[0];
+let labFaState: FaEditorState | null = null;
+let labFaForKey = '';
+let labTmForKey = '';
+
+const FA_LAB_ACCEPT: Record<string, string[]> = {
+  dfa_starts_aa: ['q2'],
+  dfa_no_bb: ['q0', 'q1'],
+  nfa_ends_aa: ['q1'],
+  nfa_starts_aa_or_ends_bb: ['q2', 'q4'],
+  nfa_3rd_last_a: ['q3']
+};
 
 const quizAnswered = new Array<boolean>(QUIZ_QUESTIONS.length).fill(false);
 const quizSelected = new Array<number | null>(QUIZ_QUESTIONS.length).fill(null);
@@ -158,6 +174,10 @@ function renderFALab(body: HTMLElement): void {
   );
   if (!keys.includes(faProbKey) && keys.length) faProbKey = keys[0];
   const p = FA_LAB_PROBLEMS[faProbKey];
+  if (p.kind !== 'regex' && (!labFaState || labFaForKey !== faProbKey)) {
+    labFaState = createFaEditorState(p.kind as 'dfa' | 'nfa');
+    labFaForKey = faProbKey;
+  }
 
   body.innerHTML = `
     <div class="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4">
@@ -172,40 +192,47 @@ function renderFALab(body: HTMLElement): void {
       </div>
       <p class="text-sm text-cyanx bg-bg border border-border rounded-xl p-3.5 font-medium">${escapeHtml(p.prompt)}</p>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-6 space-y-3">
-          ${
-            p.kind === 'regex'
-              ? `<div>
+      ${
+        p.kind === 'regex'
+          ? `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-6 space-y-3">
+                <div>
                   <label class="block text-[11px] text-muted mono mb-1">Regular Expression (+ for union, * for star, e for empty)</label>
                   <input id="fa-lab-rx" type="text" placeholder="(a+b)*ab" class="w-full bg-bg border border-border rounded-xl px-3 py-2 text-sm mono text-ink focus:outline-none focus:border-cyanx" />
-                </div>`
-              : `<div class="grid grid-cols-2 gap-2">
-                  <div><label class="block text-[11px] text-muted mono mb-1">Start State</label><input id="fa-lab-start" value="q0" class="w-full bg-bg border border-border rounded-xl px-2.5 py-1.5 text-xs mono text-ink" /></div>
-                  <div><label class="block text-[11px] text-muted mono mb-1">Accept States F</label><input id="fa-lab-accept" value="${p.kind === 'dfa' ? 'q0, q1' : 'q3'}" class="w-full bg-bg border border-border rounded-xl px-2.5 py-1.5 text-xs mono text-ink" /></div>
                 </div>
-                <div>
-                  <label class="block text-[11px] text-muted mono mb-1">
-                    ${p.kind === 'dfa' ? 'Transitions (q0..qn only: q0, a -> q1 or q0, a, b -> q2)' : 'Transitions (q0..qn, multi-char e.g. q0, aa -> q1, and q0, e -> q1)'}
-                  </label>
-                  <textarea id="fa-lab-trans" rows="6" placeholder="q0, a -> q0&#10;q0, aa -> q1" class="w-full bg-bg border border-border rounded-xl p-3 text-xs mono text-ink focus:outline-none focus:border-cyanx"></textarea>
-                </div>`
-          }
-          <div class="flex flex-wrap gap-2">
-            <button id="fa-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Check ${p.kind.toUpperCase()}</button>
-            <button id="fa-lab-hint" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-cyanx font-medium">Hint</button>
-            <button id="fa-lab-reveal" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-amberx font-medium">Reveal</button>
-          </div>
-        </div>
-        <div class="lg:col-span-6">
-          <div id="fa-lab-fb" class="h-full min-h-[200px] p-4 rounded-xl bg-bg border border-border text-xs mono text-muted">Enter your ${p.kind.toUpperCase()} and click Check.</div>
-        </div>
-      </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="fa-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Check REGEX</button>
+                  <button id="fa-lab-hint" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-cyanx font-medium">Hint</button>
+                  <button id="fa-lab-reveal" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-amberx font-medium">Reveal</button>
+                </div>
+              </div>
+              <div class="lg:col-span-6">
+                <div id="fa-lab-fb" class="h-full min-h-[180px] p-4 rounded-xl bg-bg border border-border text-xs mono text-muted">Enter your Regex and click Check.</div>
+              </div>
+            </div>`
+          : `<div class="space-y-4">
+              <div id="fa-lab-builder-host"></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="fa-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Check ${p.kind.toUpperCase()}</button>
+                <button id="fa-lab-hint" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-cyanx font-medium">Hint</button>
+                <button id="fa-lab-reveal" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-amberx font-medium">Reveal on Canvas</button>
+              </div>
+              <div id="fa-lab-fb" class="p-4 rounded-xl bg-bg border border-border text-xs mono text-muted">Build your ${p.kind.toUpperCase()} visually using the Playground tools above and click Check ${p.kind.toUpperCase()}.</div>
+            </div>`
+      }
     </div>
   `;
 
+  if (p.kind !== 'regex' && labFaState) {
+    mountFaGraphEditor(document.getElementById('fa-lab-builder-host')!, labFaState, {
+      sigma: p.sigma,
+      showTextToggle: true
+    });
+  }
+
   document.getElementById('fa-lab-sel')?.addEventListener('change', e => {
     faProbKey = (e.target as HTMLSelectElement).value;
+    labFaState = null;
     renderFALab(body);
   });
   document.getElementById('fa-lab-hint')?.addEventListener('click', () => {
@@ -214,8 +241,18 @@ function renderFALab(body: HTMLElement): void {
   document.getElementById('fa-lab-reveal')?.addEventListener('click', () => {
     if (p.kind === 'regex') {
       (document.getElementById('fa-lab-rx') as HTMLInputElement).value = p.modelAnswer;
-    } else {
-      (document.getElementById('fa-lab-trans') as HTMLTextAreaElement).value = p.modelAnswer;
+    } else if (labFaState) {
+      const acc = new Set(FA_LAB_ACCEPT[faProbKey] || ['q1']);
+      labFaState.machine = buildFaExampleFromText(p.kind as 'dfa' | 'nfa', 'q0', acc, p.modelAnswer);
+      labFaState.selectedStateId = null;
+      labFaState.selectedEdgeIdx = null;
+      labFaState.connectFromId = null;
+      labFaState.panX = 0;
+      labFaState.panY = 0;
+      mountFaGraphEditor(document.getElementById('fa-lab-builder-host')!, labFaState, {
+        sigma: p.sigma,
+        showTextToggle: true
+      });
     }
   });
   document.getElementById('fa-lab-check')?.addEventListener('click', () => {
@@ -241,38 +278,36 @@ function renderFALab(body: HTMLElement): void {
         fb.innerHTML = `<div class="text-rosex">✗ Regex Error: ${escapeHtml(e instanceof Error ? e.message : String(e))}</div>`;
         return;
       }
-    } else {
-      const startSt = (document.getElementById('fa-lab-start') as HTMLInputElement).value.trim() || 'q0';
-      const acceptSet = new Set(
-        (document.getElementById('fa-lab-accept') as HTMLInputElement).value
-          .split(/[\s,]+/)
-          .filter(Boolean)
-      );
-      const raw = (document.getElementById('fa-lab-trans') as HTMLTextAreaElement).value;
-      const { transitions, errors } = parseFATransitions(raw);
-      if (errors.length || !transitions.length) {
-        fb.innerHTML = `<div class="text-rosex">${errors.length ? errors.map(escapeHtml).join('<br>') : 'Enter at least one transition.'}</div>`;
+    } else if (labFaState) {
+      const m = labFaState.machine;
+      if (m.states.length === 0) {
+        fb.innerHTML = `<div class="text-rosex">Add at least one state on the canvas first.</div>`;
+        return;
+      }
+      const startSt = (m.states.find(s => s.start) || m.states[0]).id;
+      const acceptSet = new Set(m.states.filter(s => s.accept).map(s => s.id));
+      const flatTransitions: { from: string; sym: string; to: string }[] = [];
+      m.transitions.forEach(t => {
+        t.symbols.forEach(sym => flatTransitions.push({ from: t.from, sym, to: t.to }));
+      });
+      if (flatTransitions.length === 0 && acceptSet.size === 0) {
+        fb.innerHTML = `<div class="text-rosex">Connect transitions and mark accepting state(s) on the canvas.</div>`;
         return;
       }
       if (p.kind === 'dfa') {
-        const usedStates = new Set<string>([startSt, ...acceptSet]);
-        transitions.forEach(t => {
-          usedStates.add(t.from);
-          usedStates.add(t.to);
-        });
-        const nonQn = [...usedStates].filter(s => !/^q\d+$/.test(s));
+        const nonQn = m.states.map(s => s.id).filter(s => !/^q\d+$/.test(s));
         if (nonQn.length > 0) {
           fb.innerHTML = `<div class="text-rosex">DFA states must strictly use q0–qn notation (invalid: ${escapeHtml(nonQn.join(', '))}).</div>`;
           return;
         }
       }
       p.pos.forEach(s => {
-        const ok = testUserFA(p.kind as 'dfa' | 'nfa', startSt, acceptSet, transitions, s);
+        const ok = testUserFA(p.kind as 'dfa' | 'nfa', startSt, acceptSet, flatTransitions, s);
         if (ok) passCount++;
         rows.push(`<div class="${ok ? 'text-mint' : 'text-rosex'}">${ok ? '✓' : '✗'} Accept "${escapeHtml(s)}"</div>`);
       });
       p.neg.forEach(s => {
-        const ok = !testUserFA(p.kind as 'dfa' | 'nfa', startSt, acceptSet, transitions, s);
+        const ok = !testUserFA(p.kind as 'dfa' | 'nfa', startSt, acceptSet, flatTransitions, s);
         if (ok) passCount++;
         rows.push(`<div class="${ok ? 'text-mint' : 'text-rosex'}">${ok ? '✓' : '✗'} Reject "${escapeHtml(s)}"</div>`);
       });
@@ -281,7 +316,7 @@ function renderFALab(body: HTMLElement): void {
     const total = p.pos.length + p.neg.length;
     const allPassed = passCount === total;
     if (allPassed) markSolved(`fa_${faProbKey}`);
-    fb.innerHTML = `<div class="grid grid-cols-2 gap-1.5 mb-2">${rows.join('')}</div><div class="font-bold ${allPassed ? 'text-mint' : 'text-amberx'}">Test Score: ${passCount} / ${total} ${allPassed ? '— PASSED ✓' : ''}</div>`;
+    fb.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 mb-2">${rows.join('')}</div><div class="font-bold ${allPassed ? 'text-mint' : 'text-amberx'}">Test Score: ${passCount} / ${total} ${allPassed ? '— PASSED ✓' : ''}</div>`;
   });
 }
 
@@ -319,10 +354,14 @@ function renderGrammarLab(body: HTMLElement, kind: 'cfg' | 'rg'): void {
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="text-[11px] text-muted mono">${kind === 'cfg' ? 'Production Rules R (use -> and e)' : 'Right-Linear Rules R (A -> wB or A -> w)'}</label>
-              <div class="flex gap-1">
+              <div class="flex flex-wrap gap-1">
                 <button type="button" data-ins=" -> " class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-mint">-&gt;</button>
                 <button type="button" data-ins=" | " class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-amberx">|</button>
                 <button type="button" data-ins="e" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-cyanx">e</button>
+                <button type="button" data-ins="aSb" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-ink">aSb</button>
+                <button type="button" data-ins="S" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-muted">S</button>
+                <button type="button" data-ins="A" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-muted">A</button>
+                <button type="button" data-ins="B" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-muted">B</button>
               </div>
             </div>
             <textarea id="${prefix}-rules" rows="6" placeholder="S -> aSb&#10;S -> e" class="w-full bg-bg border border-border rounded-xl p-3 text-xs mono text-ink focus:outline-none focus:border-cyanx"></textarea>
@@ -412,7 +451,18 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
                 <label class="text-[11px] text-muted mono">Transitions Δ: ((from, input, pop), (to, push))</label>
                 <button type="button" id="pda-tpl-btn" class="btn-press px-2.5 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-mint">+ Template</button>
               </div>
-              <textarea id="pda-delta" rows="7" placeholder="((s, a, e), (s, a))&#10;((s, e, e), (f, e))&#10;((f, b, a), (f, e))" class="w-full bg-bg border border-border rounded-xl p-3 text-xs mono text-ink focus:outline-none focus:border-cyanx"></textarea>
+              <div class="flex flex-wrap items-center gap-1.5 mb-2 p-2 rounded-xl bg-bg border border-border">
+                <span class="text-[10px] text-muted mono">((</span>
+                <input id="pda-lab-tr-from" value="s" class="w-9 bg-surface border border-border rounded px-1.5 py-1 text-[11px] mono text-ink text-center" title="from state" />
+                <input id="pda-lab-tr-in" value="a" class="w-9 bg-surface border border-border rounded px-1.5 py-1 text-[11px] mono text-mint text-center" title="read input (e for ε)" />
+                <input id="pda-lab-tr-pop" value="e" class="w-9 bg-surface border border-border rounded px-1.5 py-1 text-[11px] mono text-amberx text-center" title="pop stack (e for ε)" />
+                <span class="text-[10px] text-muted mono">), (</span>
+                <input id="pda-lab-tr-to" value="s" class="w-9 bg-surface border border-border rounded px-1.5 py-1 text-[11px] mono text-ink text-center" title="to state" />
+                <input id="pda-lab-tr-push" value="a" class="w-10 bg-surface border border-border rounded px-1.5 py-1 text-[11px] mono text-cyanx text-center" title="push stack (e for ε)" />
+                <span class="text-[10px] text-muted mono">))</span>
+                <button type="button" id="pda-lab-add-tr" class="btn-press ml-auto px-2.5 py-1 rounded-full bg-cyanx/15 border border-cyanx/40 text-cyanx text-[10px] font-bold">+ Add</button>
+              </div>
+              <textarea id="pda-delta" rows="6" placeholder="((s, a, e), (s, a))&#10;((s, e, e), (f, e))&#10;((f, b, a), (f, e))" class="w-full bg-bg border border-border rounded-xl p-3 text-xs mono text-ink focus:outline-none focus:border-cyanx"></textarea>
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="pda-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Simulate &amp; Grade</button>
@@ -465,6 +515,14 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
     document.getElementById('pda-tpl-btn')?.addEventListener('click', () =>
       appendLine('pda-delta', '((s, e, e), (f, e))')
     );
+    document.getElementById('pda-lab-add-tr')?.addEventListener('click', () => {
+      const f = (document.getElementById('pda-lab-tr-from') as HTMLInputElement).value.trim() || 's';
+      const inp = (document.getElementById('pda-lab-tr-in') as HTMLInputElement).value.trim() || 'e';
+      const pop = (document.getElementById('pda-lab-tr-pop') as HTMLInputElement).value.trim() || 'e';
+      const to = (document.getElementById('pda-lab-tr-to') as HTMLInputElement).value.trim() || 's';
+      const push = (document.getElementById('pda-lab-tr-push') as HTMLInputElement).value.trim() || 'e';
+      appendLine('pda-delta', `((${f}, ${inp}, ${pop}), (${to}, ${push}))`);
+    });
     document.getElementById('pda-lab-hint')?.addEventListener('click', () => {
       document.getElementById('pda-lab-fb')!.innerHTML = `<div class="text-cyanx">💡 Hint: ${escapeHtml(p.hint)}</div>`;
     });
@@ -548,6 +606,8 @@ function renderTMLab(body: HTMLElement): void {
   );
   if (!keys.includes(tmProbKey) && keys.length) tmProbKey = keys[0];
   const p = TM_LAB_PROBLEMS[tmProbKey];
+  const isNewProb = labTmForKey !== tmProbKey;
+  labTmForKey = tmProbKey;
 
   body.innerHTML = `
     <div class="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4">
@@ -562,61 +622,41 @@ function renderTMLab(body: HTMLElement): void {
       </div>
       <p class="text-sm text-cyanx bg-bg border border-border rounded-xl p-3.5 font-medium">${escapeHtml(p.prompt)}</p>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-6 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <span class="text-[11px] text-muted mono">Macro TM DSL (start with &gt; node: macros; links: a --(x)--&gt; b)</span>
-            <div class="flex flex-wrap gap-1">
-              ${['> s0: L_#', 'fn ACC = R_# E (Y) R', ' --(a)--> ', ' --(#)--> ', 'R_# E (Y) R', 'E (N) R']
-                .map(
-                  sn => `<button type="button" data-tm-snip="${escapeHtml(sn)}" class="btn-press px-2 py-0.5 rounded-full bg-surface2 border border-border text-[10px] mono text-cyanx">+${escapeHtml(sn.trim())}</button>`
-                )
-                .join('')}
-            </div>
-          </div>
+      <div id="tm-lab-builder-host"></div>
 
-          <textarea id="tm-lab-dsl" rows="10" spellcheck="false" placeholder="> s0: L_# R&#10;s1: R&#10;acc: R_# E (Y) R&#10;&#10;s0 --(a)--> s1&#10;s1 --(a)--> acc" class="w-full bg-bg border border-border rounded-xl p-3 text-xs mono text-ink focus:outline-none focus:border-cyanx leading-relaxed"></textarea>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tm-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Simulate &amp; Grade TM</button>
+        <button id="tm-lab-hint" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-cyanx font-medium">Hint</button>
+        <button id="tm-lab-reveal" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-amberx font-medium">Reveal on Canvas</button>
+      </div>
 
-          <div class="flex flex-wrap gap-2">
-            <button id="tm-lab-check" class="btn-press px-5 py-2 rounded-full bg-invertbg text-invertink font-bold text-xs">Simulate &amp; Grade TM</button>
-            <button id="tm-lab-hint" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-cyanx font-medium">Hint</button>
-            <button id="tm-lab-reveal" class="btn-press px-3.5 py-2 rounded-full bg-surface2 border border-border text-xs text-amberx font-medium">Reveal Answer</button>
-          </div>
-        </div>
-
-        <div class="lg:col-span-6">
-          <div id="tm-lab-fb" class="h-full min-h-[260px] p-4 rounded-xl bg-bg border border-border text-xs mono text-muted space-y-3 overflow-x-auto">
-            Write your Macro TM DSL on the left (you can also define custom functions with <span class="text-amberx">fn NAME = ...</span>) and click <strong>Simulate &amp; Grade TM</strong>.
-          </div>
-        </div>
+      <div id="tm-lab-fb" class="p-4 rounded-xl bg-bg border border-border text-xs mono text-muted space-y-2 overflow-x-auto">
+        Build your Macro TM visually using the Playground tools above and click <strong>Simulate &amp; Grade TM</strong>.
       </div>
     </div>
   `;
+
+  mountTmLabBuilder(
+    document.getElementById('tm-lab-builder-host')!,
+    isNewProb ? '> s0: L_# @120,160' : undefined
+  );
 
   document.getElementById('tm-lab-sel')?.addEventListener('change', e => {
     tmProbKey = (e.target as HTMLSelectElement).value;
     renderTMLab(body);
   });
-  body.querySelectorAll<HTMLButtonElement>('[data-tm-snip]').forEach(b =>
-    b.addEventListener('click', () => {
-      const sn = b.dataset.tmSnip!;
-      if (sn.startsWith(' --')) insertAtCursor('tm-lab-dsl', sn);
-      else appendLine('tm-lab-dsl', sn);
-    })
-  );
   document.getElementById('tm-lab-hint')?.addEventListener('click', () => {
     document.getElementById('tm-lab-fb')!.innerHTML = `<div class="text-cyanx">💡 Hint: ${escapeHtml(p.hint)}</div>`;
   });
   document.getElementById('tm-lab-reveal')?.addEventListener('click', () => {
-    (document.getElementById('tm-lab-dsl') as HTMLTextAreaElement).value = p.modelDsl;
+    setTmLabDsl(p.modelDsl);
   });
   document.getElementById('tm-lab-check')?.addEventListener('click', () => {
-    const raw = (document.getElementById('tm-lab-dsl') as HTMLTextAreaElement).value;
+    const machine = getTmLabMachine();
     const fb = document.getElementById('tm-lab-fb')!;
-    const { machine, errors } = parsePlaygroundDSL(raw);
 
-    if (errors.length > 0 || machine.nodes.length === 0) {
-      fb.innerHTML = `<div class="text-rosex">${errors.length ? errors.map(escapeHtml).join('<br>') : 'Please define at least one start node (e.g. > s0: L_#).'}</div>`;
+    if (!machine || machine.nodes.length === 0) {
+      fb.innerHTML = `<div class="text-rosex">Please add at least one start block on the canvas first.</div>`;
       return;
     }
 
@@ -635,15 +675,9 @@ function renderTMLab(body: HTMLElement): void {
     if (allPassed) markSolved(`tm_${tmProbKey}`);
 
     fb.innerHTML = `
-      <div class="space-y-1.5">${rows.join('')}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${rows.join('')}</div>
       <div class="font-bold pt-2 border-t border-border ${allPassed ? 'text-mint' : 'text-amberx'}">
         Simulation Score: ${passCount} / ${p.tests.length} ${allPassed ? '— PASSED (+ Leftmost Rule) ✓' : ''}
-      </div>
-      <div class="pt-2 border-t border-border">
-        <div class="text-[11px] text-muted mb-1.5">Live Diagram Preview:</div>
-        <div class="rounded-xl bg-surface border border-border p-2 overflow-x-auto">
-          ${renderMachineSVG(machine, null, 'tmlab')}
-        </div>
       </div>
     `;
   });

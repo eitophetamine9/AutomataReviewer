@@ -56,6 +56,37 @@ let pgFnBodyDraft = '';
 let pgZoom = 1;
 let pgPanX = 0;
 let pgPanY = 0;
+let isLabEmbedded = false;
+let labHostContainer: HTMLElement | null = null;
+let currentSlot: 'main' | 'lab' = 'main';
+const slotCache: Record<'main' | 'lab', { dsl: string; zoom: number; panX: number; panY: number }> = {
+  main: { dsl: PLAYGROUND_TEMPLATES.ancmbn.dsl, zoom: 1, panX: 0, panY: 0 },
+  lab: { dsl: '> s0: L_# @120,160', zoom: 1, panX: 0, panY: 0 }
+};
+
+function switchSlot(target: 'main' | 'lab', overrideDsl?: string): void {
+  if (currentSlot !== target) {
+    slotCache[currentSlot] = { dsl: pgDsl, zoom: pgZoom, panX: pgPanX, panY: pgPanY };
+    currentSlot = target;
+    const next = slotCache[target];
+    pgDsl = overrideDsl !== undefined ? overrideDsl : next.dsl;
+    pgZoom = next.zoom;
+    pgPanX = next.panX;
+    pgPanY = next.panY;
+    pgSelectedNodeId = null;
+    pgSelectedEdgeIdx = null;
+    pgConnectFromId = null;
+    pgMachine = null;
+    pgSim = null;
+  } else if (overrideDsl !== undefined && overrideDsl !== pgDsl) {
+    pgDsl = overrideDsl;
+    pgSelectedNodeId = null;
+    pgSelectedEdgeIdx = null;
+    pgConnectFromId = null;
+    pgMachine = null;
+    pgSim = null;
+  }
+}
 
 function applyPgViewBox(): boolean {
   const svgEl = document.getElementById('pg-svg') as SVGSVGElement | null;
@@ -124,7 +155,39 @@ function clientToSvgPoint(svg: SVGSVGElement, clientX: number, clientY: number):
 }
 
 export function mountTmPlaygroundView(container: HTMLElement): void {
+  stopPgPlayback();
+  switchSlot('main');
+  isLabEmbedded = false;
+  labHostContainer = null;
   render(container);
+}
+
+export function mountTmLabBuilder(container: HTMLElement, initialDsl?: string): void {
+  stopPgPlayback();
+  switchSlot('lab', initialDsl);
+  isLabEmbedded = true;
+  labHostContainer = container;
+  render(container);
+}
+
+export function setTmLabDsl(dsl: string): void {
+  stopPgPlayback();
+  pgDsl = dsl;
+  slotCache.lab.dsl = dsl;
+  const parsed = parsePlaygroundDSL(pgDsl);
+  pgMachine = parsed.machine;
+  pgErrors = parsed.errors;
+  pgSelectedNodeId = null;
+  pgSelectedEdgeIdx = null;
+  pgConnectFromId = null;
+  pgPanX = 0;
+  pgPanY = 0;
+  if (labHostContainer) render(labHostContainer);
+}
+
+export function getTmLabMachine(): TMMachine | null {
+  ensurePgInitialized();
+  return pgMachine;
 }
 
 function renderVerdictMarkup(): string {
@@ -214,12 +277,16 @@ function render(container: HTMLElement): void {
       <!-- Top Bar -->
       <div class="p-3.5 sm:p-4 rounded-2xl bg-surface border border-border flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-mono font-bold text-cyanx uppercase">06 · TM Playground</span>
-          <select id="pg-tpl-sel" class="px-2.5 py-1.5 rounded-xl bg-bg border border-border text-xs font-mono text-ink">
-            ${Object.entries(PLAYGROUND_TEMPLATES)
-              .map(([k, t]) => `<option value="${k}" ${pgTemplate === k ? 'selected' : ''}>${escapeHtml(t.name)}</option>`)
-              .join('')}
-          </select>
+          <span class="text-xs font-mono font-bold text-cyanx uppercase">${isLabEmbedded ? 'TM Construction Playground' : '06 · TM Playground'}</span>
+          ${
+            isLabEmbedded
+              ? ''
+              : `<select id="pg-tpl-sel" class="px-2.5 py-1.5 rounded-xl bg-bg border border-border text-xs font-mono text-ink">
+                  ${Object.entries(PLAYGROUND_TEMPLATES)
+                    .map(([k, t]) => `<option value="${k}" ${pgTemplate === k ? 'selected' : ''}>${escapeHtml(t.name)}</option>`)
+                    .join('')}
+                </select>`
+          }
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
@@ -318,7 +385,10 @@ function render(container: HTMLElement): void {
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 rounded-2xl bg-surface border border-border space-y-3">
+          ${
+            isLabEmbedded
+              ? ''
+              : `<div class="p-4 sm:p-5 rounded-2xl bg-surface border border-border space-y-3">
             ${
               activeTest
                 ? `<div class="px-3 py-1.5 rounded-xl bg-cyanx/10 border border-cyanx/40 flex items-center justify-between text-xs font-mono">
@@ -360,7 +430,8 @@ function render(container: HTMLElement): void {
             }
 
             <div id="pg-verdict-slot">${renderVerdictMarkup()}</div>
-          </div>
+          </div>`
+          }
         </div>
 
         <div class="lg:col-span-3 space-y-4">
@@ -414,7 +485,10 @@ function render(container: HTMLElement): void {
             }
           </div>
 
-          <div class="p-4 rounded-2xl bg-surface border border-border space-y-3">
+          ${
+            isLabEmbedded
+              ? ''
+              : `<div class="p-4 rounded-2xl bg-surface border border-border space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-mono font-bold text-mint uppercase">Test Cases</span>
               <div class="flex items-center gap-1.5">
@@ -459,7 +533,8 @@ function render(container: HTMLElement): void {
               <input id="pg-new-test-exp" type="text" placeholder="Exp (Y/N)" class="w-1/3 px-2.5 py-1.5 rounded-xl bg-bg border border-border text-[11px] text-ink focus:border-mint focus:outline-none" />
               <button id="pg-add-test" class="btn-press px-3 py-1.5 rounded-full bg-surface2 border border-border text-mint font-bold text-[11px]">+</button>
             </div>
-          </div>
+          </div>`
+          }
 
           <div class="p-4 rounded-2xl bg-surface border border-border space-y-3">
             <div class="flex items-center justify-between gap-2">
