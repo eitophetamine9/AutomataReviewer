@@ -485,7 +485,7 @@ export const TM_MACHINES: TMMachine[] = [
     category: 'cfg',
     name: 'Palindromes (Both Even & Odd: w = w^R)',
     desc: 'Accepts even and odd palindromes over {a, b} (including ε).',
-    strategy: 'Outside-In Peel: > L skips X, marks rightmost a/b→X L_#, R skips X and verifies leftmost match (X R_#). Even-all-matched (s0 hits # → R_# E (Y) R) AND odd-center (rA/rB hits # → E (Y) R) both accept.',
+    strategy: 'Zero-Marker Peel: > L peels rightmost char via # L_# R, matches leftmost char and slides word back onto Index 1 with # R_# S_L → L. # at > L (even/empty) → R (Y) R; # right after peel (odd center) → (Y) R.',
     presets: [
       { label: 'abba (Y)', value: 'abba', expected: 'Y' },
       { label: 'aba (Y)', value: 'aba', expected: 'Y' },
@@ -496,33 +496,26 @@ export const TM_MACHINES: TMMachine[] = [
       { label: 'aabb (N)', value: 'aabb', expected: 'N' }
     ],
     nodes: [
-      { id: 's0', label: 'L', x: 85, y: 180, start: true },
-      { id: 'mA', label: 'X L_#', x: 245, y: 75, variant: 'marker' },
-      { id: 'rA', label: 'R', x: 420, y: 75 },
-      { id: 'mB', label: 'X L_#', x: 245, y: 285, variant: 'marker' },
-      { id: 'rB', label: 'R', x: 420, y: 285 },
-      { id: 'clr', label: 'X R_#', x: 610, y: 180, variant: 'marker' },
-      { id: 'acc', label: 'R_# E (Y) R', x: 245, y: 395, variant: 'accept' },
-      { id: 'accR', label: 'E (Y) R', x: 420, y: 180, variant: 'accept' },
-      { id: 'rej', label: 'R_# E (N) R', x: 610, y: 395, variant: 'reject' }
+      { id: 's0', label: 'L', x: 85, y: 175, start: true },
+      { id: 'mA', label: '# L_# R', x: 270, y: 80, variant: 'marker' },
+      { id: 'mB', label: '# L_# R', x: 270, y: 270, variant: 'marker' },
+      { id: 'clr', label: '# R_# S_L', x: 470, y: 175, variant: 'marker' },
+      { id: 'accO', label: '(Y) R', x: 655, y: 175, variant: 'accept' },
+      { id: 'accE', label: 'R (Y) R', x: 85, y: 370, variant: 'accept' },
+      { id: 'rejS', label: 'R_# E (N) R', x: 470, y: 370, variant: 'reject' }
     ],
     edges: [
-      { from: 's0', to: 's0', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
       { from: 's0', to: 'mA', on: ['a'], label: 'a' },
       { from: 's0', to: 'mB', on: ['b'], label: 'b' },
-      { from: 's0', to: 'acc', on: ['#'], label: '#', color: 'emerald' },
-      { from: 's0', to: 'rej', on: 'OTHER', label: 'c', route: 'bottom', channelY: 445, color: 'rose' },
-      { from: 'mA', to: 'rA', on: '', label: '' },
-      { from: 'rA', to: 'rA', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
-      { from: 'rA', to: 'clr', on: ['a'], label: 'a' },
-      { from: 'rA', to: 'accR', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'rA', to: 'rej', on: 'OTHER', label: 'b, c', color: 'rose' },
-      { from: 'mB', to: 'rB', on: '', label: '' },
-      { from: 'rB', to: 'rB', on: ['X'], label: 'X', route: 'self-bottom', color: 'amber' },
-      { from: 'rB', to: 'clr', on: ['b'], label: 'b' },
-      { from: 'rB', to: 'accR', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'rB', to: 'rej', on: 'OTHER', label: 'a, c', color: 'rose' },
-      { from: 'clr', to: 's0', on: '', label: '', route: 'top', channelY: 18, color: 'amber' }
+      { from: 's0', to: 'accE', on: ['#'], label: '#', color: 'emerald' },
+      { from: 's0', to: 'rejS', on: 'OTHER', label: 'c', route: 'bottom', channelY: 430, color: 'rose' },
+      { from: 'mA', to: 'clr', on: ['a'], label: 'a' },
+      { from: 'mA', to: 'accO', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'mA', to: 'rejS', on: 'OTHER', label: 'b, c', color: 'rose' },
+      { from: 'mB', to: 'clr', on: ['b'], label: 'b' },
+      { from: 'mB', to: 'accO', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'mB', to: 'rejS', on: 'OTHER', label: 'a, c', color: 'rose' },
+      { from: 'clr', to: 's0', on: '', label: '', color: 'amber' }
     ]
   },
   {
@@ -530,7 +523,7 @@ export const TM_MACHINES: TMMachine[] = [
     category: 'cfg',
     name: 'Even-Length Palindromes (w = w^R, |w| even)',
     desc: 'Accepts only even-length palindromes over {a, b} (ε, aa, abba); rejects odd length (a, aba).',
-    strategy: 'Same Outside-In Peel as Both-Palindromes: s0 hitting # means all chars paired evenly → Accept (R_# E (Y) R). If rA/rB hits # while seeking a partner, 1 odd middle char remains → Reject directly with E (N) R.',
+    strategy: 'Zero-Marker Peel: identical to Both-Palindromes, except hitting # right after # L_# R (1 unpaired middle char = odd length) rejects directly with (N) R.',
     presets: [
       { label: 'abba (Y)', value: 'abba', expected: 'Y' },
       { label: 'baab (Y)', value: 'baab', expected: 'Y' },
@@ -542,33 +535,26 @@ export const TM_MACHINES: TMMachine[] = [
       { label: 'ab (N)', value: 'ab', expected: 'N' }
     ],
     nodes: [
-      { id: 's0', label: 'L', x: 85, y: 180, start: true },
-      { id: 'mA', label: 'X L_#', x: 245, y: 75, variant: 'marker' },
-      { id: 'rA', label: 'R', x: 420, y: 75 },
-      { id: 'mB', label: 'X L_#', x: 245, y: 285, variant: 'marker' },
-      { id: 'rB', label: 'R', x: 420, y: 285 },
-      { id: 'clr', label: 'X R_#', x: 610, y: 180, variant: 'marker' },
-      { id: 'acc', label: 'R_# E (Y) R', x: 245, y: 395, variant: 'accept' },
-      { id: 'rejH', label: 'E (N) R', x: 420, y: 180, variant: 'reject' },
-      { id: 'rej', label: 'R_# E (N) R', x: 610, y: 395, variant: 'reject' }
+      { id: 's0', label: 'L', x: 85, y: 175, start: true },
+      { id: 'mA', label: '# L_# R', x: 270, y: 80, variant: 'marker' },
+      { id: 'mB', label: '# L_# R', x: 270, y: 270, variant: 'marker' },
+      { id: 'clr', label: '# R_# S_L', x: 470, y: 175, variant: 'marker' },
+      { id: 'rejO', label: '(N) R', x: 655, y: 175, variant: 'reject' },
+      { id: 'accE', label: 'R (Y) R', x: 85, y: 370, variant: 'accept' },
+      { id: 'rejS', label: 'R_# E (N) R', x: 470, y: 370, variant: 'reject' }
     ],
     edges: [
-      { from: 's0', to: 's0', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
       { from: 's0', to: 'mA', on: ['a'], label: 'a' },
       { from: 's0', to: 'mB', on: ['b'], label: 'b' },
-      { from: 's0', to: 'acc', on: ['#'], label: '#', color: 'emerald' },
-      { from: 's0', to: 'rej', on: 'OTHER', label: 'c', route: 'bottom', channelY: 445, color: 'rose' },
-      { from: 'mA', to: 'rA', on: '', label: '' },
-      { from: 'rA', to: 'rA', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
-      { from: 'rA', to: 'clr', on: ['a'], label: 'a' },
-      { from: 'rA', to: 'rejH', on: ['#'], label: '#', color: 'rose' },
-      { from: 'rA', to: 'rej', on: 'OTHER', label: 'b, c', color: 'rose' },
-      { from: 'mB', to: 'rB', on: '', label: '' },
-      { from: 'rB', to: 'rB', on: ['X'], label: 'X', route: 'self-bottom', color: 'amber' },
-      { from: 'rB', to: 'clr', on: ['b'], label: 'b' },
-      { from: 'rB', to: 'rejH', on: ['#'], label: '#', color: 'rose' },
-      { from: 'rB', to: 'rej', on: 'OTHER', label: 'a, c', color: 'rose' },
-      { from: 'clr', to: 's0', on: '', label: '', route: 'top', channelY: 18, color: 'amber' }
+      { from: 's0', to: 'accE', on: ['#'], label: '#', color: 'emerald' },
+      { from: 's0', to: 'rejS', on: 'OTHER', label: 'c', route: 'bottom', channelY: 430, color: 'rose' },
+      { from: 'mA', to: 'clr', on: ['a'], label: 'a' },
+      { from: 'mA', to: 'rejO', on: ['#'], label: '#', color: 'rose' },
+      { from: 'mA', to: 'rejS', on: 'OTHER', label: 'b, c', color: 'rose' },
+      { from: 'mB', to: 'clr', on: ['b'], label: 'b' },
+      { from: 'mB', to: 'rejO', on: ['#'], label: '#', color: 'rose' },
+      { from: 'mB', to: 'rejS', on: 'OTHER', label: 'a, c', color: 'rose' },
+      { from: 'clr', to: 's0', on: '', label: '', color: 'amber' }
     ]
   },
   {
@@ -576,7 +562,7 @@ export const TM_MACHINES: TMMachine[] = [
     category: 'cfg',
     name: 'Odd-Length Palindromes (w = w^R, |w| odd)',
     desc: 'Accepts only odd-length palindromes over {a, b} (a, aba, aabaa); rejects ε, aa, abba.',
-    strategy: 'Outside-In Peel: if rA/rB hits # seeking a partner, an unpaired center symbol remains and all outer pairs matched → Accept directly (E (Y) R). If s0 hits #, length is even (or ε) → Reject (R_# E (N) R).',
+    strategy: 'Zero-Marker Peel: identical to Both-Palindromes, except hitting # at > L (even / empty) rejects with R (N) R, while hitting # right after # L_# R (odd middle char) accepts with (Y) R.',
     presets: [
       { label: 'aba (Y)', value: 'aba', expected: 'Y' },
       { label: 'aabaa (Y)', value: 'aabaa', expected: 'Y' },
@@ -588,40 +574,34 @@ export const TM_MACHINES: TMMachine[] = [
       { label: 'abca (N)', value: 'abca', expected: 'N' }
     ],
     nodes: [
-      { id: 's0', label: 'L', x: 85, y: 180, start: true },
-      { id: 'mA', label: 'X L_#', x: 245, y: 75, variant: 'marker' },
-      { id: 'rA', label: 'R', x: 420, y: 75 },
-      { id: 'mB', label: 'X L_#', x: 245, y: 285, variant: 'marker' },
-      { id: 'rB', label: 'R', x: 420, y: 285 },
-      { id: 'clr', label: 'X R_#', x: 610, y: 180, variant: 'marker' },
-      { id: 'accR', label: 'E (Y) R', x: 420, y: 180, variant: 'accept' },
-      { id: 'rej', label: 'R_# E (N) R', x: 245, y: 395, variant: 'reject' }
+      { id: 's0', label: 'L', x: 85, y: 175, start: true },
+      { id: 'mA', label: '# L_# R', x: 270, y: 80, variant: 'marker' },
+      { id: 'mB', label: '# L_# R', x: 270, y: 270, variant: 'marker' },
+      { id: 'clr', label: '# R_# S_L', x: 470, y: 175, variant: 'marker' },
+      { id: 'accO', label: '(Y) R', x: 655, y: 175, variant: 'accept' },
+      { id: 'rejE', label: 'R (N) R', x: 85, y: 370, variant: 'reject' },
+      { id: 'rejS', label: 'R_# E (N) R', x: 470, y: 370, variant: 'reject' }
     ],
     edges: [
-      { from: 's0', to: 's0', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
       { from: 's0', to: 'mA', on: ['a'], label: 'a' },
       { from: 's0', to: 'mB', on: ['b'], label: 'b' },
-      { from: 's0', to: 'rej', on: ['#'], label: '#', color: 'rose' },
-      { from: 's0', to: 'rej', on: 'OTHER', label: 'c', route: 'bottom', channelY: 445, color: 'rose' },
-      { from: 'mA', to: 'rA', on: '', label: '' },
-      { from: 'rA', to: 'rA', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
-      { from: 'rA', to: 'clr', on: ['a'], label: 'a' },
-      { from: 'rA', to: 'accR', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'rA', to: 'rej', on: 'OTHER', label: 'b, c', color: 'rose' },
-      { from: 'mB', to: 'rB', on: '', label: '' },
-      { from: 'rB', to: 'rB', on: ['X'], label: 'X', route: 'self-bottom', color: 'amber' },
-      { from: 'rB', to: 'clr', on: ['b'], label: 'b' },
-      { from: 'rB', to: 'accR', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'rB', to: 'rej', on: 'OTHER', label: 'a, c', color: 'rose' },
-      { from: 'clr', to: 's0', on: '', label: '', route: 'top', channelY: 18, color: 'amber' }
+      { from: 's0', to: 'rejE', on: ['#'], label: '#', color: 'rose' },
+      { from: 's0', to: 'rejS', on: 'OTHER', label: 'c', route: 'bottom', channelY: 430, color: 'rose' },
+      { from: 'mA', to: 'clr', on: ['a'], label: 'a' },
+      { from: 'mA', to: 'accO', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'mA', to: 'rejS', on: 'OTHER', label: 'b, c', color: 'rose' },
+      { from: 'mB', to: 'clr', on: ['b'], label: 'b' },
+      { from: 'mB', to: 'accO', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'mB', to: 'rejS', on: 'OTHER', label: 'a, c', color: 'rose' },
+      { from: 'clr', to: 's0', on: '', label: '', color: 'amber' }
     ]
   },
   {
     id: 'cfg_reverse',
     category: 'cfg',
     name: 'Reverse String (w → w^R over {a, b, c})',
-    desc: 'Reverses #w# into #w^R# starting at Index 1 (CS313 Leftmost Output Rule).',
-    strategy: 'Phase 1 (Right-to-Left Copy): mark rightmost symbol→X, jump R_#^2 across the separator # to append it to the reversed tail, return L_# to the separator #. Phase 2 (Left Shift): peel X\'s right-to-left with # R_#^2 S_L L_#, sliding #w^R# onto Index 1.',
+    desc: 'Simplified 5-node whiteboard reversal: #w# → #w^R# at Index 1 (CS313 Leftmost Output Rule).',
+    strategy: 'Whiteboard Pattern: > L --(σ)--> # R_#^2 σ S_L L_# (erases rightmost char, appends σ to reversed tail, slides tail left on the fly via S_L, returns to separator #). When > L hits #, halt with R R_# S_L.',
     presets: [
       { label: 'abc → cba', value: 'abc', expected: 'cba' },
       { label: 'aab → baa', value: 'aab', expected: 'baa' },
@@ -631,34 +611,20 @@ export const TM_MACHINES: TMMachine[] = [
       { label: 'ε → ε', value: '', expected: '' }
     ],
     nodes: [
-      { id: 's0', label: 'L', x: 75, y: 175, start: true },
-      { id: 'accE', label: 'R', x: 75, y: 335, variant: 'accept' },
-      { id: 'wA', label: 'X R_#^2 a L_#', x: 265, y: 85, variant: 'marker' },
-      { id: 'wB', label: 'X R_#^2 b L_#', x: 265, y: 175, variant: 'marker' },
-      { id: 'wC', label: 'X R_#^2 c L_#', x: 265, y: 265, variant: 'marker' },
-      { id: 'loop', label: 'L', x: 485, y: 175 },
-      { id: 'prep', label: 'R_#', x: 485, y: 335 },
-      { id: 'chk', label: 'L', x: 645, y: 335 },
-      { id: 'slide', label: '# R_#^2 S_L L_#', x: 835, y: 215, variant: 'marker' },
-      { id: 'done', label: 'R_#^2 S_L', x: 835, y: 385, variant: 'accept' }
+      { id: 's0', label: 'L', x: 90, y: 170, start: true },
+      { id: 'wA', label: '# R_#^2 a S_L L_#', x: 350, y: 75, variant: 'marker' },
+      { id: 'wB', label: '# R_#^2 b S_L L_#', x: 350, y: 170, variant: 'marker' },
+      { id: 'wC', label: '# R_#^2 c S_L L_#', x: 350, y: 265, variant: 'marker' },
+      { id: 'done', label: 'R R_# S_L', x: 90, y: 330, variant: 'accept' }
     ],
     edges: [
       { from: 's0', to: 'wA', on: ['a'], label: 'a' },
       { from: 's0', to: 'wB', on: ['b'], label: 'b' },
       { from: 's0', to: 'wC', on: ['c'], label: 'c' },
-      { from: 's0', to: 'accE', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'wA', to: 'loop', on: '', label: '' },
-      { from: 'wB', to: 'loop', on: '', label: '' },
-      { from: 'wC', to: 'loop', on: '', label: '' },
-      { from: 'loop', to: 'loop', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
-      { from: 'loop', to: 'wA', on: ['a'], label: 'a', route: 'top', channelY: 22 },
-      { from: 'loop', to: 'wB', on: ['b'], label: 'b', route: 'curve-up', curve: 28 },
-      { from: 'loop', to: 'wC', on: ['c'], label: 'c', route: 'curve-down', curve: 28 },
-      { from: 'loop', to: 'prep', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'prep', to: 'chk', on: '', label: '' },
-      { from: 'chk', to: 'slide', on: ['X'], label: 'X', color: 'amber' },
-      { from: 'slide', to: 'chk', on: '', label: '', route: 'curve-up', curve: 28, color: 'amber' },
-      { from: 'chk', to: 'done', on: ['#'], label: '#', color: 'emerald' }
+      { from: 's0', to: 'done', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'wA', to: 's0', on: '', label: '', route: 'top', channelY: 18, color: 'amber' },
+      { from: 'wB', to: 's0', on: '', label: '', route: 'curve-up', curve: 26, color: 'amber' },
+      { from: 'wC', to: 's0', on: '', label: '', route: 'curve-down', curve: 28, color: 'amber' }
     ]
   },
   {
@@ -710,7 +676,7 @@ export const TM_MACHINES: TMMachine[] = [
     category: 'cfg',
     name: 'w c w^R — Center-Marked Palindrome',
     desc: 'Accepts strings of the form w c w^R where w ∈ {a, b}*.',
-    strategy: 'Outside-In Peel with X markers: match rightmost a/b against leftmost a/b (marking X) until center marker c is reached from s0, then verify all remaining symbols left of c are X.',
+    strategy: 'Zero-Marker Peel: > L peels a/b with # L_# R, verifies leftmost match and slides via # R_# S_L → L. When c is reached, peel c via # L_# R: hitting # means both halves matched evenly → Accept (Y) R!',
     presets: [
       { label: 'abcba (Y)', value: 'abcba', expected: 'Y' },
       { label: 'c (Y)', value: 'c', expected: 'Y' },
@@ -721,34 +687,30 @@ export const TM_MACHINES: TMMachine[] = [
       { label: 'ε (N)', value: '', expected: 'N' }
     ],
     nodes: [
-      { id: 's0', label: 'L', x: 85, y: 155, start: true },
-      { id: 'mA', label: 'X L_#', x: 245, y: 80, variant: 'marker' },
-      { id: 'rA', label: 'R', x: 410, y: 80 },
-      { id: 'mB', label: 'X L_#', x: 245, y: 230, variant: 'marker' },
-      { id: 'rB', label: 'R', x: 410, y: 230 },
-      { id: 'chkC', label: 'L', x: 245, y: 370 },
-      { id: 'clr', label: 'X R_#', x: 585, y: 155, variant: 'marker' },
-      { id: 'acc', label: 'R_# E (Y) R', x: 410, y: 370, variant: 'accept' },
-      { id: 'rej', label: 'R_# E (N) R', x: 585, y: 370, variant: 'reject' }
+      { id: 's0', label: 'L', x: 85, y: 185, start: true },
+      { id: 'mA', label: '# L_# R', x: 270, y: 80, variant: 'marker' },
+      { id: 'mB', label: '# L_# R', x: 270, y: 275, variant: 'marker' },
+      { id: 'clr', label: '# R_# S_L', x: 470, y: 175, variant: 'marker' },
+      { id: 'rejH', label: '(N) R', x: 655, y: 175, variant: 'reject' },
+      { id: 'rejE', label: 'R (N) R', x: 85, y: 370, variant: 'reject' },
+      { id: 'mC', label: '# L_# R', x: 270, y: 370, variant: 'marker' },
+      { id: 'accC', label: '(Y) R', x: 270, y: 470, variant: 'accept' },
+      { id: 'rejS', label: 'R_# E (N) R', x: 470, y: 370, variant: 'reject' }
     ],
     edges: [
-      { from: 's0', to: 's0', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
       { from: 's0', to: 'mA', on: ['a'], label: 'a' },
       { from: 's0', to: 'mB', on: ['b'], label: 'b' },
-      { from: 's0', to: 'chkC', on: ['c'], label: 'c' },
-      { from: 's0', to: 'rej', on: ['#'], label: '#', color: 'rose' },
-      { from: 'mA', to: 'rA', on: '', label: '' },
-      { from: 'rA', to: 'rA', on: ['X'], label: 'X', route: 'self-top', color: 'amber' },
-      { from: 'rA', to: 'clr', on: ['a'], label: 'a' },
-      { from: 'rA', to: 'rej', on: ['b', 'c', '#'], label: 'b, c, #', color: 'rose' },
-      { from: 'mB', to: 'rB', on: '', label: '' },
-      { from: 'rB', to: 'rB', on: ['X'], label: 'X', route: 'self-bottom', color: 'amber' },
-      { from: 'rB', to: 'clr', on: ['b'], label: 'b' },
-      { from: 'rB', to: 'rej', on: ['a', 'c', '#'], label: 'a, c, #', color: 'rose' },
-      { from: 'clr', to: 's0', on: '', label: '', route: 'top', channelY: 20, color: 'amber' },
-      { from: 'chkC', to: 'chkC', on: ['X'], label: 'X', route: 'self-bottom', color: 'amber' },
-      { from: 'chkC', to: 'acc', on: ['#'], label: '#', color: 'emerald' },
-      { from: 'chkC', to: 'rej', on: ['a', 'b', 'c'], label: 'a, b, c', color: 'rose' }
+      { from: 's0', to: 'mC', on: ['c'], label: 'c' },
+      { from: 's0', to: 'rejE', on: ['#'], label: '#', color: 'rose' },
+      { from: 'mA', to: 'clr', on: ['a'], label: 'a' },
+      { from: 'mA', to: 'rejH', on: ['#'], label: '#', color: 'rose' },
+      { from: 'mA', to: 'rejS', on: ['b', 'c'], label: 'b, c', color: 'rose' },
+      { from: 'mB', to: 'clr', on: ['b'], label: 'b' },
+      { from: 'mB', to: 'rejH', on: ['#'], label: '#', color: 'rose' },
+      { from: 'mB', to: 'rejS', on: ['a', 'c'], label: 'a, c', color: 'rose' },
+      { from: 'clr', to: 's0', on: '', label: '', color: 'amber' },
+      { from: 'mC', to: 'accC', on: ['#'], label: '#', color: 'emerald' },
+      { from: 'mC', to: 'rejS', on: ['a', 'b', 'c'], label: 'a, b, c', color: 'rose' }
     ]
   },
   {

@@ -168,6 +168,60 @@ rB --(c, X)--> rejS
 rB --(#)--> rejH
 mB --> s0`
   },
+  reverse: {
+    name: 'Reverse String: w → w^R',
+    input: 'abc',
+    tests: [
+      { input: 'abc', expected: 'cba' },
+      { input: 'aab', expected: 'baa' },
+      { input: 'abba', expected: 'abba' },
+      { input: '', expected: '' }
+    ],
+    dsl: `> s0: L @90,170
+wA: # R_#^2 a S_L L_# @350,75
+wB: # R_#^2 b S_L L_# @350,170
+wC: # R_#^2 c S_L L_# @350,265
+done: R R_# S_L @90,330
+
+s0 --(a)--> wA
+s0 --(b)--> wB
+s0 --(c)--> wC
+s0 --(#)--> done
+wA --> s0
+wB --> s0
+wC --> s0`
+  },
+  palindrome: {
+    name: 'Zero-Marker Palindromes (w = w^R)',
+    input: 'abba',
+    tests: [
+      { input: 'abba', expected: 'Y' },
+      { input: 'aba', expected: 'Y' },
+      { input: 'a', expected: 'Y' },
+      { input: '', expected: 'Y' },
+      { input: 'ab', expected: 'N' },
+      { input: 'aabb', expected: 'N' }
+    ],
+    dsl: `> s0: L @85,175
+mA: # L_# R @270,80
+mB: # L_# R @270,270
+clr: # R_# S_L @470,175
+accO: (Y) R @655,175
+accE: R (Y) R @85,370
+rejS: R_# E (N) R @470,370
+
+s0 --(a)--> mA
+s0 --(b)--> mB
+s0 --(#)--> accE
+s0 --(c)--> rejS
+mA --(a)--> clr
+mA --(#)--> accO
+mA --(b, c)--> rejS
+mB --(b)--> clr
+mB --(#)--> accO
+mB --(a, c)--> rejS
+clr --> s0`
+  },
   blank: {
     name: 'Blank Canvas',
     input: 'ab',
