@@ -17,7 +17,7 @@ import {
 import { getTmLabMachine, mountTmLabBuilder, setTmLabDsl } from './TmPlaygroundView';
 import { testUserFA } from '../engines/faSimulator';
 import { gradeGrammar } from '../engines/grammarEngine';
-import { parsePdaTransitions, simulatePdaBfs } from '../engines/pdaSimulator';
+import { gradePdaFormal, formatPdaFormalDefinition } from '../engines/pdaSimulator';
 import { CompiledRegex } from '../engines/regexEngine';
 import { simulateMachine } from '../engines/tmEngine';
 import type { DifficultyFilter, TopicId } from '../types/common';
@@ -46,7 +46,9 @@ const FA_LAB_ACCEPT: Record<string, string[]> = {
   dfa_no_bb: ['q0', 'q1'],
   nfa_ends_aa: ['q1'],
   nfa_starts_aa_or_ends_bb: ['q2', 'q4'],
-  nfa_3rd_last_a: ['q3']
+  nfa_3rd_last_a: ['q3'],
+  dfa_has_ab_no_bb: ['q3', 'q4'],
+  nfa_bb_then_aa: ['q2']
 };
 
 const quizAnswered = new Array<boolean>(QUIZ_QUESTIONS.length).fill(false);
@@ -440,12 +442,14 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-6 space-y-3">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div><label class="block text-[10px] text-muted mono mb-1">K</label><input id="pda-k" value="${escapeHtml(p.k)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
-              <div><label class="block text-[10px] text-muted mono mb-1">Σ</label><input id="pda-sigma" value="${escapeHtml(p.sigma)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
-              <div><label class="block text-[10px] text-muted mono mb-1">Γ</label><input id="pda-gamma" value="${escapeHtml(p.gamma)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
-              <div><label class="block text-[10px] text-muted mono mb-1">F</label><input id="pda-f" value="${escapeHtml(p.f)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div><label class="block text-[10px] text-muted mono mb-1">K (States)</label><input id="pda-k" placeholder="${escapeHtml(p.k)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
+              <div><label class="block text-[10px] text-muted mono mb-1">Σ (Input)</label><input id="pda-sigma" value="${escapeHtml(p.sigma)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
+              <div><label class="block text-[10px] text-muted mono mb-1">Γ (Stack)</label><input id="pda-gamma" placeholder="${escapeHtml(p.gamma || 'e (none)')}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
+              <div><label class="block text-[10px] text-muted mono mb-1">Start s</label><input id="pda-s" value="s" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
+              <div><label class="block text-[10px] text-muted mono mb-1">F (Final)</label><input id="pda-f" placeholder="${escapeHtml(p.f)}" class="w-full bg-bg border border-border rounded-xl px-2 py-1.5 text-xs mono text-ink" /></div>
             </div>
+            <div id="pda-formal-preview" class="px-3 py-2 rounded-xl bg-bg border border-border text-[11px] mono text-cyanx overflow-x-auto whitespace-nowrap"></div>
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="text-[11px] text-muted mono">Transitions Δ: ((from, input, pop), (to, push))</label>
@@ -471,7 +475,7 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
             </div>
           </div>
           <div class="lg:col-span-6">
-            <div id="pda-lab-fb" class="h-full min-h-[240px] p-4 rounded-xl bg-bg border border-border text-xs mono text-muted overflow-x-auto">Write your PDA transitions on the left (start state is always s) and click Simulate &amp; Grade.</div>
+            <div id="pda-lab-fb" class="h-full min-h-[240px] p-4 rounded-xl bg-bg border border-border text-xs mono text-muted overflow-x-auto">Enter the formal definition M = (K, Σ, Γ, s, F) and transitions Δ on the left, then click Simulate &amp; Grade.</div>
           </div>
         </div>`
           : `
@@ -508,6 +512,27 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
   `;
 
   if (pdaLabMode === 'build') {
+    const parseSetPreview = (raw: string) =>
+      normEpsilon(raw)
+        .replace(/[{}]/g, ' ')
+        .split(/[\s,]+/)
+        .map(s => s.trim())
+        .filter(s => s && s !== '∅' && s.toLowerCase() !== 'none');
+
+    const updateFormalPreview = () => {
+      const kArr = parseSetPreview((document.getElementById('pda-k') as HTMLInputElement).value);
+      const sArr = parseSetPreview((document.getElementById('pda-sigma') as HTMLInputElement).value);
+      const gArr = parseSetPreview((document.getElementById('pda-gamma') as HTMLInputElement).value);
+      const st = (document.getElementById('pda-s') as HTMLInputElement).value.trim() || 's';
+      const fArr = parseSetPreview((document.getElementById('pda-f') as HTMLInputElement).value);
+      const prevEl = document.getElementById('pda-formal-preview');
+      if (prevEl) prevEl.textContent = formatPdaFormalDefinition(kArr, sArr, gArr, st, fArr);
+    };
+    updateFormalPreview();
+    ['pda-k', 'pda-sigma', 'pda-gamma', 'pda-s', 'pda-f'].forEach(id =>
+      document.getElementById(id)?.addEventListener('input', updateFormalPreview)
+    );
+
     document.getElementById('pda-lab-sel')?.addEventListener('change', e => {
       pdaProbKey = (e.target as HTMLSelectElement).value;
       renderPdaLab(body, pdaLabMode);
@@ -527,51 +552,47 @@ function renderPdaLab(body: HTMLElement, pdaLabMode: 'build' | 'trace'): void {
       document.getElementById('pda-lab-fb')!.innerHTML = `<div class="text-cyanx">💡 Hint: ${escapeHtml(p.hint)}</div>`;
     });
     document.getElementById('pda-lab-reveal')?.addEventListener('click', () => {
+      (document.getElementById('pda-k') as HTMLInputElement).value = p.k;
+      (document.getElementById('pda-sigma') as HTMLInputElement).value = p.sigma;
+      (document.getElementById('pda-gamma') as HTMLInputElement).value = p.gamma;
+      (document.getElementById('pda-s') as HTMLInputElement).value = 's';
+      (document.getElementById('pda-f') as HTMLInputElement).value = p.f;
       (document.getElementById('pda-delta') as HTMLTextAreaElement).value = p.model;
+      updateFormalPreview();
     });
     document.getElementById('pda-lab-check')?.addEventListener('click', () => {
-      const finalSet = new Set(
-        (document.getElementById('pda-f') as HTMLInputElement).value.split(/[\s,]+/).filter(Boolean)
-      );
-      const { transitions, errors } = parsePdaTransitions(
-        (document.getElementById('pda-delta') as HTMLTextAreaElement).value
-      );
+      const res = gradePdaFormal({
+        kStr: (document.getElementById('pda-k') as HTMLInputElement).value,
+        sigmaStr: (document.getElementById('pda-sigma') as HTMLInputElement).value,
+        gammaStr: (document.getElementById('pda-gamma') as HTMLInputElement).value,
+        startState: (document.getElementById('pda-s') as HTMLInputElement).value,
+        fStr: (document.getElementById('pda-f') as HTMLInputElement).value,
+        reqSigmaStr: p.sigma,
+        rawDelta: (document.getElementById('pda-delta') as HTMLTextAreaElement).value,
+        pos: p.pos,
+        neg: p.neg
+      });
       const fb = document.getElementById('pda-lab-fb')!;
-      if (errors.length > 0 || transitions.length === 0) {
-        fb.innerHTML = `<div class="text-rosex">${errors.length ? errors.map(escapeHtml).join('<br>') : 'Please enter at least one transition in Δ.'}</div>`;
+      if (res.syntaxErrors.length > 0 || res.transitions.length === 0 || res.formalErrors.length > 0) {
+        const errs = [...res.formalErrors, ...res.syntaxErrors];
+        fb.innerHTML = `<div class="text-cyanx mb-2">${escapeHtml(res.formalSummary)}</div><div class="text-rosex space-y-1">${
+          errs.length ? errs.map(e => `<div>&bull; ${escapeHtml(e)}</div>`).join('') : 'Please enter at least one transition in Δ.'
+        }</div>`;
         return;
       }
-      let passCount = 0;
-      let sampleTrace: { state: string; input: string; stack: string; trans: string }[] | null = null;
-      let sampleStr = '';
-      const rows: string[] = [];
+      if (res.allPassed) markSolved(`pda_${pdaProbKey}`);
 
-      p.pos.forEach(s => {
-        const res = simulatePdaBfs(transitions, finalSet, s);
-        if (res.accepted) {
-          passCount++;
-          if (!sampleTrace && s !== 'e') {
-            sampleTrace = res.trace;
-            sampleStr = s;
-          }
-        }
-        rows.push(`<div class="${res.accepted ? 'text-mint' : 'text-rosex'}">${res.accepted ? '✓' : '✗'} Accept "${escapeHtml(s)}"</div>`);
-      });
-      p.neg.forEach(s => {
-        const res = simulatePdaBfs(transitions, finalSet, s);
-        const ok = !res.accepted;
-        if (ok) passCount++;
-        rows.push(`<div class="${ok ? 'text-mint' : 'text-rosex'}">${ok ? '✓' : '✗'} Reject "${escapeHtml(s)}"</div>`);
-      });
-
-      const total = p.pos.length + p.neg.length;
-      const allPassed = passCount === total;
-      if (allPassed) markSolved(`pda_${pdaProbKey}`);
-
-      let html = `<div class="grid grid-cols-2 gap-1.5 mb-3">${rows.join('')}</div>`;
-      html += `<div class="font-bold mb-3 ${allPassed ? 'text-mint' : 'text-amberx'}">Simulation Score: ${passCount} / ${total} ${allPassed ? '— PASSED ✓' : ''}</div>`;
-      if (sampleTrace) {
-        html += `<div class="pt-2 border-t border-border"><div class="text-cyanx mb-1">Generated Trace for "${escapeHtml(sampleStr)}":</div><table class="w-full text-left text-[11px]"><thead><tr class="text-muted border-b border-border"><th>State</th><th>Input</th><th>Stack</th><th>Trans.</th></tr></thead><tbody>${(sampleTrace as { state: string; input: string; stack: string; trans: string }[]).map(r => `<tr class="text-ink"><td>${escapeHtml(r.state)}</td><td>${escapeHtml(r.input)}</td><td>${escapeHtml(r.stack)}</td><td>${escapeHtml(r.trans)}</td></tr>`).join('')}</tbody></table></div>`;
+      const rowsHtml = res.rows
+        .map(
+          r =>
+            `<div class="${r.ok ? 'text-mint' : 'text-rosex'}">${r.ok ? '✓' : '✗'} ${r.isPos ? 'Accept' : 'Reject'} "${escapeHtml(r.str)}"</div>`
+        )
+        .join('');
+      let html = `<div class="text-cyanx mb-2 pb-2 border-b border-border">${escapeHtml(res.formalSummary)}</div>`;
+      html += `<div class="grid grid-cols-2 gap-1.5 mb-3">${rowsHtml}</div>`;
+      html += `<div class="font-bold mb-3 ${res.allPassed ? 'text-mint' : 'text-amberx'}">Simulation Score: ${res.passCount} / ${res.totalCount} ${res.allPassed ? '— PASSED ✓' : ''}</div>`;
+      if (res.sampleTrace) {
+        html += `<div class="pt-2 border-t border-border"><div class="text-cyanx mb-1">Generated Trace for "${escapeHtml(res.sampleStr)}":</div><table class="w-full text-left text-[11px]"><thead><tr class="text-muted border-b border-border"><th>State</th><th>Input</th><th>Stack</th><th>Trans.</th></tr></thead><tbody>${res.sampleTrace.map(r => `<tr class="text-ink"><td>${escapeHtml(r.state)}</td><td>${escapeHtml(r.input)}</td><td>${escapeHtml(r.stack)}</td><td>${escapeHtml(r.trans)}</td></tr>`).join('')}</tbody></table></div>`;
       }
       fb.innerHTML = html;
     });

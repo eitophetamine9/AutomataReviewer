@@ -25,6 +25,28 @@ export const FA_LAB_PROBLEMS: Record<string, FAPracticeProblem> = {
     hint: 'Pair a\'s inside (ab*ab*)* with b* outside.',
     modelAnswer: 'b*(ab*ab*)*'
   },
+  rx_start_ab_end_ba: {
+    diff: 'hard',
+    kind: 'regex',
+    label: '[Hard][Regex] Starts with "ab" AND ends with "ba"',
+    prompt: 'Write a regular expression for all strings over Σ = {a, b}* that start with "ab" AND end with "ba" (watch out for overlap!).',
+    sigma: ['a', 'b'],
+    pos: ['aba', 'abba', 'ababa', 'abbba', 'abbaaaba'],
+    neg: ['e', 'a', 'ab', 'ba', 'abab', 'aabba'],
+    hint: 'Include the length-3 overlap "aba" separately: aba + ab(a+b)*ba.',
+    modelAnswer: 'aba + ab(a+b)*ba'
+  },
+  rx_even_a_even_b: {
+    diff: 'hard',
+    kind: 'regex',
+    label: '[Hard][Regex] Even a\'s AND Even b\'s over {a, b}*',
+    prompt: 'Write a regular expression for all strings over Σ = {a, b}* with BOTH an even number of a\'s AND an even number of b\'s.',
+    sigma: ['a', 'b'],
+    pos: ['e', 'aa', 'bb', 'abab', 'aabb', 'baab', 'abaaab'],
+    neg: ['a', 'b', 'ab', 'aab', 'abb', 'aaab', 'babaab'],
+    hint: 'Use (aa + bb + (ab + ba)(aa + bb)*(ab + ba))*.',
+    modelAnswer: '(aa + bb + (ab + ba)(aa + bb)*(ab + ba))*'
+  },
   dfa_starts_aa: {
     diff: 'easy',
     kind: 'dfa',
@@ -79,6 +101,28 @@ export const FA_LAB_PROBLEMS: Record<string, FAPracticeProblem> = {
     neg: ['e', 'a', 'aa', 'baa', 'abbb'],
     hint: 'Loop q0 on a and b; guess "a" to q1; step a,b to q2; step a,b to q3.',
     modelAnswer: 'q0, a, b -> q0\nq0, a -> q1\nq1, a, b -> q2\nq2, a, b -> q3'
+  },
+  dfa_has_ab_no_bb: {
+    diff: 'hard',
+    kind: 'dfa',
+    label: '[Hard][DFA q0–q5] Contains "ab" AND Does NOT contain "bb"',
+    prompt: 'Construct a DFA (states q0..q5, start = q0, F = q3, q4, trap = q5) for strings over {a, b}* that contain "ab" AND do NOT contain "bb".',
+    sigma: ['a', 'b'],
+    pos: ['ab', 'aab', 'aba', 'baaba', 'ababa'],
+    neg: ['e', 'a', 'b', 'bb', 'abb', 'baa', 'bba'],
+    hint: 'q0 (start) -> q1(a), q2(b). q1 -> q1(a), q3(b, saw ab & last=b!). q3 -> q4(a, saw ab & last=a), q5(b, trap). q4 -> q4(a), q3(b).',
+    modelAnswer: 'q0, a -> q1\nq0, b -> q2\nq1, a -> q1\nq1, b -> q3\nq2, a -> q1\nq2, b -> q5\nq3, a -> q4\nq3, b -> q5\nq4, a -> q4\nq4, b -> q3\nq5, a, b -> q5'
+  },
+  nfa_bb_then_aa: {
+    diff: 'hard',
+    kind: 'nfa',
+    label: '[Hard][NFA] Contains "bb" AND Ends with "aa"',
+    prompt: 'Construct a 3-state Whiteboard NFA (start = q0, F = q2) for strings over {a, b}* that contain "bb" AND end with "aa".',
+    sigma: ['a', 'b'],
+    pos: ['bbaa', 'abbbaa', 'aabbaa', 'bbaabaa'],
+    neg: ['e', 'aa', 'bb', 'bbaaab', 'bbaba', 'ababa'],
+    hint: 'Since bb and aa cannot overlap, loop q0 on a,b -> jump bb to q1 -> loop q1 on a,b -> jump aa to q2.',
+    modelAnswer: 'q0, a, b -> q0\nq0, bb -> q1\nq1, a, b -> q1\nq1, aa -> q2'
   }
 };
 
@@ -113,7 +157,20 @@ export const PDA_LAB_PROBLEMS: Record<string, PDAProblem> = {
   wcwr: { diff: 'medium', label: '[Medium] L = { w c w^R | w ∈ {a, b}* }', prompt: 'Construct a PDA for center-marked palindromes L = { w c w^R | w ∈ {a, b}* }.', k: 's, f', sigma: 'a, b, c', gamma: 'a, b', f: 'f', pos: ['c', 'aca', 'bcb', 'abcba', 'aacaa'], neg: ['e', 'a', 'cc', 'acb', 'abca'], hint: 'Push a/b in s, switch to f ONLY when reading c: ((s, c, e), (f, e)), then pop matching a/b in f.', model: '((s, a, e), (s, a))\n((s, b, e), (s, b))\n((s, c, e), (f, e))\n((f, a, a), (f, e))\n((f, b, b), (f, e))' },
   anb2n: { diff: 'medium', label: '[Medium] L = { a^n b^(2n) | n ≥ 0 }', prompt: 'Construct a PDA for L = { a^n b^(2n) | n ≥ 0 }.', k: 's, f', sigma: 'a, b', gamma: 'a', f: 'f', pos: ['e', 'abb', 'aabbbb'], neg: ['a', 'b', 'ab', 'aabb', 'abbb'], hint: 'Push "aa" on each input a: ((s, a, e), (s, aa)), switch to f, pop one a per b.', model: '((s, a, e), (s, aa))\n((s, e, e), (f, e))\n((f, b, a), (f, e))' },
   anbncm: { diff: 'hard', label: '[Hard] L = { a^n b^n c^m | n, m ≥ 0 }', prompt: 'Construct a PDA for L = { a^n b^n c^m | n, m ≥ 0 } over Σ = {a, b, c}.', k: 's, q1, f', sigma: 'a, b, c', gamma: 'a', f: 'f', pos: ['e', 'c', 'ab', 'abc', 'aabbcc', 'aabb'], neg: ['a', 'b', 'aab', 'abb', 'bc', 'ac'], hint: '3 states: push a in s, switch to q1 and pop a on b, switch to f and consume c without touching stack.', model: '((s, a, e), (s, a))\n((s, e, e), (q1, e))\n((q1, b, a), (q1, e))\n((q1, e, e), (f, e))\n((f, c, e), (f, e))' },
-  eq_ab: { diff: 'hard', label: '[Hard] Equal # of a\'s and b\'s in any order', prompt: 'Construct a single-state PDA (K={s}, F={s}) for L = { w ∈ {a, b}* | #a(w) = #b(w) }.', k: 's', sigma: 'a, b', gamma: 'a, b', f: 's', pos: ['e', 'ab', 'ba', 'aabb', 'abba', 'baba'], neg: ['a', 'b', 'aab', 'abb', 'baa'], hint: 'In state s: if reading a, either pop b or push a; if reading b, either pop a or push b.', model: '((s, a, b), (s, e))\n((s, a, e), (s, a))\n((s, b, a), (s, e))\n((s, b, e), (s, b))' }
+  eq_ab: { diff: 'hard', label: '[Hard] Equal # of a\'s and b\'s in any order', prompt: 'Construct a single-state PDA (K={s}, F={s}) for L = { w ∈ {a, b}* | #a(w) = #b(w) }.', k: 's', sigma: 'a, b', gamma: 'a, b', f: 's', pos: ['e', 'ab', 'ba', 'aabb', 'abba', 'baba'], neg: ['a', 'b', 'aab', 'abb', 'baa'], hint: 'In state s: if reading a, either pop b or push a; if reading b, either pop a or push b.', model: '((s, a, b), (s, e))\n((s, a, e), (s, a))\n((s, b, a), (s, e))\n((s, b, e), (s, b))' },
+  cfg_to_pda_anbn: {
+    diff: 'medium',
+    label: '[Medium] CFG -> PDA: a^n b^n (G -> Top-Down M)',
+    prompt: 'Convert CFG G = ({S, a, b}, {a, b}, {S -> aSb | e}, S) into top-down PDA M = (K, Σ, Γ, s, F) and Δ.',
+    k: 's, f',
+    sigma: 'a, b',
+    gamma: 'S',
+    f: 'f',
+    pos: ['e', 'ab', 'aabb', 'aaabbb'],
+    neg: ['a', 'b', 'aab', 'abb', 'ba'],
+    hint: 'Push S on ((s, e, e), (f, S)); expand S via ((f, e, S), (f, aSb)) and ((f, e, S), (f, e)); match terminals with ((f, a, a), (f, e)) and ((f, b, b), (f, e)).',
+    model: '((s, e, e), (f, S))\n((f, e, S), (f, aSb))\n((f, e, S), (f, e))\n((f, a, a), (f, e))\n((f, b, b), (f, e))'
+  }
 };
 
 export const TM_LAB_PROBLEMS: Record<string, TMPracticeProblem> = {

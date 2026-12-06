@@ -1,4 +1,4 @@
-import { DFA_EXAMPLES, DFA_PLAYBOOK, NFA_EXAMPLES, REGEX_PATTERNS } from '../data/regexDfaNfaData';
+import { DFA_EXAMPLES, DFA_PLAYBOOK, NFA_EXAMPLES, REGEX_PATTERNS, REGEX_PLAYBOOK } from '../data/regexDfaNfaData';
 import { simulateFA } from '../engines/faSimulator';
 import { CompiledRegex } from '../engines/regexEngine';
 import { renderFiniteAutomatonSVG } from '../renderers/svgFiniteAutomata';
@@ -17,6 +17,7 @@ let faInput = DFA_EXAMPLES[0].presets[0].value;
 let faStepIdx = 0;
 let faPlayTimer: number | undefined;
 let pbIdx = 0;
+let rxPbIdx = 0;
 
 let rxPattern = '(a+b)*abb';
 let rxTests = 'abb, aabb, babb, e, ab, abba';
@@ -262,10 +263,39 @@ function renderRegexSection(): string {
     <div class="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <span class="mono text-[11px] font-semibold uppercase tracking-wider text-mint">CIT-U Regex Syntax</span>
-          <h3 class="text-base font-bold text-ink">6 Essential Exam Regular Expression Patterns</h3>
+          <span class="mono text-[11px] font-semibold uppercase tracking-wider text-cyanx">Regex Strategy Guide</span>
+          <h3 class="text-base font-bold text-ink">How to Construct Any Regular Expression (4-Pattern Tips)</h3>
         </div>
         <span class="mono text-xs text-muted bg-bg px-3 py-1.5 rounded-full border border-border self-start sm:self-auto">Union: <span class="text-amberx font-bold">+</span> or <span class="text-amberx font-bold">|</span> · Star: <span class="text-amberx font-bold">*</span> · Empty: <span class="text-mint font-bold">e</span></span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        ${REGEX_PLAYBOOK.map(
+          (item, i) => `
+          <button data-rx-pb="${i}" class="card-hover btn-press text-left p-3.5 rounded-xl border ${i === rxPbIdx ? 'border-cyanx bg-cyanx/10' : 'border-border bg-bg hover:border-ink/30'}">
+            <div class="text-xs font-bold ${i === rxPbIdx ? 'text-cyanx' : 'text-ink'}">${escapeHtml(item.title)}</div>
+            <div class="mono text-[10px] text-muted mt-0.5 truncate">${escapeHtml(item.tag)}</div>
+          </button>`
+        ).join('')}
+      </div>
+      <div class="p-4 rounded-xl bg-bg border border-border grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 space-y-2">
+          <div class="text-xs font-semibold uppercase text-cyanx">Formula &amp; Mental Tip</div>
+          <div class="mono text-sm text-amberx font-bold">${escapeHtml(REGEX_PLAYBOOK[rxPbIdx].template)}</div>
+          <p class="text-xs text-muted leading-relaxed">${escapeHtml(REGEX_PLAYBOOK[rxPbIdx].why)}</p>
+        </div>
+        <div class="lg:col-span-6 bg-surface border border-border rounded-xl p-3 mono text-xs text-mint whitespace-pre-wrap">${escapeHtml(REGEX_PLAYBOOK[rxPbIdx].example)}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-amberx/10 border border-amberx/30 text-xs text-ink leading-relaxed">
+        <strong class="mono text-amberx">Exam Corner-Case Audit:</strong> Always test <code class="mono text-mint">e</code> (empty string), length-1 strings (<code class="mono">a</code>, <code class="mono">b</code>), and overlapping matches (<code class="mono">aba</code> for "starts &amp; ends with a") before finalizing your expression!
+      </div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <span class="mono text-[11px] font-semibold uppercase tracking-wider text-mint">CIT-U Regex Syntax</span>
+          <h3 class="text-base font-bold text-ink">${REGEX_PATTERNS.length} Exam Regular Expression Patterns (Basic to Complicated)</h3>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         ${REGEX_PATTERNS.map(
@@ -351,6 +381,12 @@ function bindRegexEvents(container: HTMLElement): void {
   });
   document.getElementById('rx-tests-in')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') run();
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-rx-pb]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      rxPbIdx = parseInt(btn.dataset.rxPb!, 10);
+      render(container);
+    });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-rx-load]').forEach(btn => {
     btn.addEventListener('click', () => {

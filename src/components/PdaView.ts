@@ -78,6 +78,38 @@ function render(container: HTMLElement): void {
           </div>
           <div class="lg:col-span-6 bg-surface border border-border rounded-xl p-3 mono text-xs text-mint whitespace-pre-wrap">${escapeHtml(pb.example)}</div>
         </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
+          <div class="lg:col-span-6 p-3.5 rounded-xl bg-bg border border-border space-y-2">
+            <div class="font-mono font-bold text-cyanx uppercase">CS313 Formal Definition (Answering Checklist)</div>
+            <div class="mono text-ink bg-surface border border-border rounded-lg p-2.5">
+              PDA <span class="text-amberx font-bold">M = (K, Σ, Γ, s, F)</span> and <span class="text-mint font-bold">Δ = { ((p, a, β), (q, γ)), ... }</span>
+            </div>
+            <div class="text-muted leading-relaxed">
+              &bull; <span class="mono text-ink font-semibold">K</span>: Finite set of states (must include start <span class="mono">s</span> and every state in <span class="mono">F</span> &amp; <span class="mono">Δ</span>)<br/>
+              &bull; <span class="mono text-ink font-semibold">Σ</span>: Input alphabet (all non-<span class="mono">e</span> symbols read in <span class="mono">Δ</span>)<br/>
+              &bull; <span class="mono text-ink font-semibold">Γ</span>: Stack alphabet (every symbol pushed/popped; use <span class="mono">{S}</span> or <span class="mono">{S, a, b}</span> for CFG&rarr;PDA)<br/>
+              &bull; <span class="mono text-ink font-semibold">s ∈ K</span>: Start state &nbsp;&bull; <span class="mono text-ink font-semibold">F ⊆ K</span>: Accepting states
+            </div>
+          </div>
+          <div class="lg:col-span-6 p-3.5 rounded-xl bg-bg border border-mint/30 space-y-2">
+            <div class="font-mono font-bold text-mint uppercase">CFG &rarr; Top-Down PDA Note (From G = (V, T, R, S))</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mono text-[11px]">
+              <div class="bg-surface border border-border rounded-lg p-2.5 text-muted whitespace-pre-wrap">G = (V, T, R, S)
+V = {S, a, b}
+T = {a, b}
+R = { S -&gt; aSb,
+      S -&gt; e }</div>
+              <div class="bg-surface border border-border rounded-lg p-2.5 text-ink whitespace-pre-wrap">PDA M = ({s, f}, {a, b}, {S}, s, {f})
+and Δ = { ((s, e, e), (f, S)),
+  ((f, e, S), (f, aSb)),
+  ((f, e, S), (f, e)),
+  ((f, a, a), (f, e)),
+  ((f, b, b), (f, e)) }</div>
+            </div>
+            <div class="text-[11px] text-muted">Push <span class="mono text-ink">S</span> on <span class="mono">s &rarr; f</span>, expand each <span class="mono text-ink">A &rarr; w</span> with <span class="mono">((f, e, A), (f, w))</span>, and match terminals via <span class="mono">((f, x, x), (f, e))</span>.</div>
+          </div>
+        </div>
       </div>
 
       <div class="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-5">
